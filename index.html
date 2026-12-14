@@ -1,0 +1,2120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Object Explorer – Identify the Attributes!</title>
+  <style>
+:root { --ink:#1d2340; --paper:#fff; --brand:#3b3bd6; --good:#087f5b; --bad:#c92a2a; --warn:#ffd43b; --hot:#d9480f; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin:0; height:100%; overflow:hidden; background:#10132b; font-family:"Segoe UI", system-ui, Arial, sans-serif; color:var(--ink); }
+#board { position:absolute; left:50%; top:50%; width:1600px; height:900px; transform-origin:center; overflow:hidden; overflow:clip;
+  background:linear-gradient(160deg,#e7f5ff,#f3f0ff 55%,#fff4e6); }
+
+header { height:104px; display:grid; grid-template-columns:330px 1fr 330px; align-items:center; padding:0 24px;
+  background:linear-gradient(90deg,#3b3bd6,#7048e8,#ae3ec9); color:#fff; }
+.brand { font-size:30px; font-weight:800; line-height:1.1; }
+.brand span { display:block; font-size:21px; font-weight:600; }
+h1 { margin:0; text-align:center; font-size:66px; letter-spacing:3px; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-shadow:0 4px 0 rgba(0,0,0,.25); }
+.status { display:flex; justify-content:flex-end; align-items:center; gap:14px; }
+#counter, #timer { background:#fff; color:var(--ink); border-radius:18px; padding:8px 20px; font-size:34px; font-weight:800; white-space:nowrap; }
+#timer { font-variant-numeric:tabular-nums; font-size:46px; }
+#timer.low { background:var(--bad); color:#fff; animation:pulse 1s infinite; }
+#timer.paused { background:var(--warn); }
+
+button, select, input { font-family:inherit; color:var(--ink); }
+button { font-size:22px; font-weight:700; padding:11px 18px; border:3px solid var(--ink); border-radius:14px; background:var(--paper); cursor:pointer; box-shadow:0 4px 0 var(--ink); white-space:nowrap; }
+button:hover:not(:disabled) { filter:brightness(1.07); transform:translateY(-1px); }
+button:active:not(:disabled) { transform:translateY(3px); box-shadow:0 1px 0 var(--ink); }
+button:disabled { opacity:.4; cursor:default; }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline:5px solid #f08c00; outline-offset:2px; }
+.primary { background:var(--brand); color:#fff; }
+.good { background:var(--good); color:#fff; }
+.hot { background:var(--hot); color:#fff; }
+.danger { background:var(--bad); color:#fff; }
+.bar { display:flex; gap:14px; align-items:center; }
+.bar.top { height:78px; padding:0 24px; }
+.spacer { flex:1; }
+.pick { font-size:24px; font-weight:800; display:flex; gap:12px; align-items:center; }
+select { font-size:24px; font-weight:700; padding:8px 12px; border:3px solid var(--ink); border-radius:12px; background:#fff; }
+#select { min-width:300px; }
+
+#stage { position:relative; height:580px; }
+#links { position:absolute; inset:0; pointer-events:none; }
+#links polyline { fill:none; stroke-width:5; stroke-linejoin:round; stroke-linecap:round; }
+#art { position:absolute; left:590px; top:80px; width:420px; height:420px; border-radius:50%; background:#fff; box-shadow:0 12px 36px rgba(59,59,214,.22); display:flex; align-items:center; justify-content:center; }
+#art svg { width:330px; height:300px; animation:pop .4s ease-out; }
+.label { position:absolute; display:flex; align-items:center; justify-content:center; text-align:center; padding:0 14px; border:4px solid var(--ink); border-radius:18px;
+  font-weight:800; line-height:1.05; color:#fff; box-shadow:0 6px 0 rgba(29,35,64,.3); transition:left .35s, top .35s, width .35s, height .35s; overflow:hidden; }
+.label span { overflow-wrap:anywhere; }
+.label.new { animation:pop .55s cubic-bezier(.2,1.6,.4,1); }
+.label.flash { animation:flash .5s 3; }
+@keyframes pop { from { transform:scale(.2); opacity:0; } to { transform:scale(1); opacity:1; } }
+@keyframes flash { 50% { transform:scale(1.12); box-shadow:0 0 0 10px var(--warn); } }
+@keyframes pulse { 50% { transform:scale(1.07); } }
+@keyframes shake { 20%,60% { margin-left:-3px; } 40%,80% { margin-left:3px; } }
+
+/* Message banner: sits over the picture only, so it never hides a label */
+#toast { position:absolute; left:552px; width:496px; bottom:8px; z-index:5; border:5px solid var(--ink); border-radius:22px; padding:12px 14px; text-align:center;
+  font-size:26px; font-weight:800; overflow-wrap:anywhere; box-shadow:0 12px 32px rgba(0,0,0,.35); }
+#toast.ok { background:#d3f9d8; }
+#toast.dup { background:var(--warn); }
+#toast.bad { background:var(--bad); color:#fff; animation:shake .45s; }
+#toast big { display:block; font-size:40px; line-height:1.15; margin-bottom:4px; }
+#toast .actions { display:flex; flex-direction:column; gap:10px; margin-top:10px; }
+#toast .actions button { font-size:21px; white-space:normal; }
+
+footer { height:138px; padding:0 24px; }
+footer .bar { gap:10px; }
+footer .bar button { font-size:19.5px; padding:10px 9px; }
+#form { display:flex; gap:16px; margin:2px 0 12px; }
+#input { flex:1; font-size:32px; font-weight:700; padding:6px 22px; border:4px solid var(--brand); border-radius:16px; background:#fff; min-width:0; }
+#add { font-size:28px; min-width:280px; }
+
+#overlay { position:absolute; inset:0; z-index:10; background:rgba(16,19,43,.72); display:flex; align-items:center; justify-content:center; }
+#dialog { background:#fff; border-radius:26px; border:5px solid var(--ink); padding:24px 34px; min-width:680px; max-width:1500px; max-height:860px; overflow:auto; animation:pop .25s ease-out; }
+#dialog h2 { margin:0 0 14px; font-size:42px; }
+#dialog p { font-size:26px; margin:8px 0; }
+#dialog .buttons { display:flex; gap:16px; justify-content:flex-end; margin-top:22px; flex-wrap:wrap; }
+.chips { display:grid; grid-template-columns:repeat(4, 320px); gap:10px; margin:14px 0 0; padding:0; list-style:none; }
+.chips li { font-size:25px; font-weight:800; padding:9px 14px; border-radius:14px; border:3px solid var(--ink); background:#e7f5ff; overflow-wrap:anywhere; }
+.chips.many { grid-template-columns:repeat(5, 272px); gap:6px; }
+.chips.many li { font-size:18px; line-height:1.2; padding:4px 9px; border-width:2px; border-radius:9px; }
+.chips li.hit { background:var(--good); color:#fff; }
+.chips li.miss { background:#fff; border-style:dashed; }
+.code { background:#14172e; color:#f8f9fa; border-radius:16px; padding:18px 28px; font:700 27px/1.5 Consolas, "Courier New", monospace; min-width:760px; max-height:560px; overflow:auto; white-space:pre; }
+.code .kw { color:#74c0fc; } .code .cm { color:#adb5bd; }
+.code select { font:inherit; font-size:24px; color:#14172e; background:#ffe066; padding:0 4px; border:0; border-radius:6px; }
+.row { display:flex; gap:14px; align-items:center; flex-wrap:wrap; font-size:26px; font-weight:700; margin:14px 0; }
+#dialog input[type=text], #dialog input[type=number], #dialog textarea { font-size:24px; padding:8px 12px; border:3px solid var(--ink); border-radius:12px; font-family:inherit; }
+#dialog textarea { width:100%; height:150px; }
+#dialog fieldset { border:3px solid #adb5bd; border-radius:16px; margin:12px 0; padding:8px 18px 4px; }
+#dialog legend { font-size:26px; font-weight:800; }
+#dialog p.big { font-size:110px; font-weight:900; text-align:center; color:var(--brand); margin:0; line-height:1.1; }
+
+@media (prefers-reduced-motion: reduce) { * { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+</style>
+</head>
+<body>
+  <!-- A fixed 1600 x 900 (16:9) board that is scaled to fit any screen. -->
+  <main id="board">
+    <header>
+      <div class="brand">Object Explorer<span>Identify the Attributes!</span></div>
+      <h1 id="title"></h1>
+      <div class="status">
+        <div id="timer" hidden></div>
+        <div id="counter"></div>
+      </div>
+    </header>
+
+    <nav class="bar top">
+      <button id="prev" title="Previous Object">◀ Previous</button>
+      <label class="pick">Select Object <select id="select"></select></label>
+      <button id="next" title="Next Object">Next ▶</button>
+      <span class="spacer"></span>
+      <button id="challenge" class="hot">⏱ Challenge Mode</button>
+      <button id="manage">⚙ Manage</button>
+      <button id="full">⛶ Full Screen</button>
+    </nav>
+
+    <section id="stage">
+      <svg id="links" width="1600" height="580" viewBox="0 0 1600 580"></svg>
+      <div id="art"></div>
+      <div id="labels"></div>
+      <div id="toast" role="status" aria-live="assertive" hidden></div>
+    </section>
+
+    <footer>
+      <form id="form" autocomplete="off">
+        <input id="input" type="text" maxlength="32" placeholder="Enter an attribute..." aria-label="Attribute" spellcheck="false">
+        <button type="submit" id="add" class="primary">＋ Add Attribute</button>
+      </form>
+      <nav class="bar">
+        <button id="undo">↶ Remove Last Attribute</button>
+        <button id="clear">✖ Clear All Attributes</button>
+        <button id="reset">⟲ Reset Activity</button>
+        <span class="spacer"></span>
+        <button id="reveal" class="good">👁 Reveal Suggested Attributes</button>
+        <button id="summary" class="good">📋 Show Summary</button>
+        <button id="cpp" class="primary">{ } Generate C++ Class</button>
+      </nav>
+    </footer>
+
+    <div id="overlay" hidden><div id="dialog" role="dialog" aria-modal="true"></div></div>
+  </main>
+
+  <script>
+/*
+ * data.js - the objects and their accepted attributes.
+ *
+ * To add an object permanently, copy one block below.
+ * (Teachers can also add objects and attributes from the "Manage" button.)
+ *
+ * Each attribute is written as:  'Name | cppType | synonym, synonym'
+ * cppType is one of: string, int, float, double, bool, char
+ * The object's "art" value is the id of a drawing in illustrations.js.
+ */
+(function (root) {
+  'use strict';
+
+  var NAME = 'Name|string|full name';
+  var AGE = 'Age|int|years old';
+  var GENDER = 'Gender|string|sex';
+  var ADDRESS = 'Address|string|home address, residence, residential address';
+  var PHONE = 'Phone Number|string|mobile number, mobile, phone, contact number, contact no, contact, mobile no, phone no, cell number, telephone number';
+  var EMAIL = 'Email|string|email id, e-mail, mail id, email address, mail';
+  var DOB = 'Date of Birth|string|dob, birth date, birthday';
+  var BLOOD = 'Blood Group|string|blood type';
+  var HEIGHT = 'Height|float|';
+  var WEIGHT = 'Weight|float|';
+  var COLOUR = 'Colour|string|color';
+  var BRAND = 'Brand|string|make, company, manufacturer, brand name, company name';
+  var MODEL = 'Model|string|model name, model number, model no';
+  var PRICE = 'Price|double|cost, rate, amount, mrp';
+
+  var PHONE_COMMON = [
+    BRAND, MODEL, COLOUR, PRICE,
+    'IMEI Number|string|imei, imei no',
+    'Phone Number|string|mobile number, sim number, contact number, mobile no, phone no',
+    'Screen Size|float|display size, screen, display',
+    'RAM|int|ram size, memory',
+    'Storage|int|storage capacity, internal memory, rom, internal storage',
+    'Battery Capacity|int|battery, battery size, mah',
+    'Battery Level|int|charge, battery percentage, charge level',
+    'Camera Resolution|int|camera, megapixel, megapixels, camera quality',
+    'Operating System|string|os, software',
+    'Processor|string|cpu, chipset, chip',
+    'Weight|float|',
+    'Network Type|string|network, sim type, 5g, 4g'
+  ];
+
+  var objects = [
+    { name: 'Person', art: 'person', attributes: [
+      NAME, AGE, GENDER, ADDRESS, HEIGHT, WEIGHT, PHONE, EMAIL, DOB, BLOOD,
+      'Nationality|string|country, citizenship', 'Occupation|string|job, profession, work',
+      'Aadhaar Number|string|aadhaar, aadhar, aadhar number, national id', 'Eye Colour|string|',
+      'Hair Colour|string|', 'Marital Status|string|married'
+    ] },
+    { name: 'Student', art: 'student', attributes: [
+      'Name|string|student name, full name', 'Register Number|int|reg no, register no, registration number, roll number, roll no, student id, id, admission number, usn, enrollment number',
+      AGE, 'Department|string|dept, branch, stream', 'Semester|int|sem', 'Marks|float|mark, score, scores, total marks',
+      EMAIL, PHONE, GENDER, ADDRESS, DOB, BLOOD,
+      'CGPA|float|gpa, sgpa, grade point', 'Grade|char|result', 'Attendance|float|attendance percentage',
+      'Section|char|class section, division', 'Year|int|year of study', 'Course|string|programme, program, degree, class',
+      'College Name|string|college, school, school name, institution', 'Fees|double|fee, tuition fee'
+    ] },
+    { name: 'Employee', art: 'employee', attributes: [
+      'Employee ID|int|id, emp id, employee number, emp no, staff id', 'Name|string|employee name, full name',
+      'Designation|string|post, position, job title, role', 'Department|string|dept', 'Salary|double|pay, wage, wages, income, basic pay',
+      'Date of Joining|string|joining date, doj, date joined, hire date', EMAIL, AGE, GENDER, ADDRESS, PHONE,
+      'Experience|int|years of experience, work experience', 'Qualification|string|education, degree',
+      'Company Name|string|company, organisation, organization, employer', 'Manager Name|string|manager, supervisor, boss',
+      'Working Hours|int|work hours, shift timing, shift', DOB
+    ] },
+    { name: 'Book', art: 'book', attributes: [
+      'Title|string|name, book name, book title', 'Author|string|writer, author name', 'ISBN|string|isbn number, isbn no',
+      'Publisher|string|publication, publishing house', PRICE, 'Edition|int|edition number',
+      'Number of Pages|int|pages, page count, total pages, no of pages', 'Language|string|', 'Genre|string|category, type, subject',
+      'Publication Year|int|year, year of publication, published year', 'Book ID|int|id, accession number, book number',
+      COLOUR, 'Cover Type|string|binding, cover', 'Rating|float|ratings', 'Is Available|bool|available, availability'
+    ] },
+    { name: 'Car', art: 'car', attributes: [
+      BRAND, MODEL, COLOUR, 'Registration Number|string|reg no, registration no, number plate, license plate, vehicle number, plate number',
+      'Speed|float|current speed, top speed, maximum speed', 'Fuel Level|float|fuel, fuel quantity',
+      'Engine Number|string|engine no', 'Fuel Type|string|petrol or diesel', PRICE, 'Mileage|float|average',
+      'Seating Capacity|int|seats, number of seats, capacity', 'Year of Manufacture|int|year, manufacturing year, model year',
+      'Chassis Number|string|chassis no, vin', 'Engine Capacity|int|cc, engine size', 'Transmission Type|string|transmission, gear type',
+      'Number of Doors|int|doors', 'Number of Wheels|int|wheels', 'Owner Name|string|owner', 'Gear|int|current gear'
+    ] },
+    { name: 'Mobile Phone', art: 'mobile', attributes: PHONE_COMMON },
+    { name: 'Laptop', art: 'laptop', attributes: [
+      BRAND, MODEL, COLOUR, PRICE, 'Serial Number|string|serial no', 'Processor|string|cpu, chip',
+      'RAM|int|ram size, memory', 'Storage|int|hard disk, ssd, hdd, storage capacity, disk space', 'Screen Size|float|display size, screen, display',
+      'Operating System|string|os, software', 'Battery Capacity|int|battery', 'Battery Level|int|charge, battery percentage',
+      'Graphics Card|string|gpu, graphics', 'Weight|float|', 'Warranty Period|int|warranty', 'Number of Ports|int|ports, usb ports'
+    ] },
+    { name: 'Bank Account', art: 'bank', attributes: [
+      'Account Number|string|account no, acc no, ac no, a/c number', 'Account Holder Name|string|name, holder name, customer name, account holder, owner name, owner',
+      'Balance|double|account balance, amount, money', 'Account Type|string|type, type of account', 'IFSC Code|string|ifsc',
+      'Bank Name|string|bank', 'Branch Name|string|branch', 'Interest Rate|float|interest, rate of interest', PHONE, ADDRESS, EMAIL,
+      'PIN|int|atm pin, pin number', 'Opening Date|string|date of opening, account opening date', 'Customer ID|int|id, cif number',
+      'Nominee Name|string|nominee', 'PAN Number|string|pan, pan card', 'Minimum Balance|double|min balance'
+    ] },
+    { name: 'Patient', art: 'patient', attributes: [
+      'Patient ID|int|id, op number, registration number, hospital number', 'Name|string|patient name, full name', AGE, GENDER,
+      'Disease|string|illness, diagnosis, problem, ailment, condition', BLOOD, 'Doctor Name|string|doctor, consultant',
+      'Admission Date|string|date of admission, admitted date', 'Discharge Date|string|date of discharge', 'Ward Number|int|ward, ward no, room number, room no',
+      'Bed Number|int|bed, bed no', ADDRESS, PHONE, HEIGHT, WEIGHT, 'Temperature|float|body temperature, fever',
+      'Blood Pressure|string|bp', 'Symptoms|string|symptom', 'Bill Amount|double|bill, fees', 'Prescription|string|medicine, medicines, medication, treatment'
+    ] },
+    { name: 'Shape', art: 'shape', attributes: [
+      'Name|string|shape name, type, shape type', COLOUR, 'Number of Sides|int|sides, no of sides', 'Area|float|', 'Perimeter|float|circumference',
+      'Length|float|', 'Width|float|breadth', HEIGHT, 'Radius|float|', 'Diameter|float|', 'Base|float|', 'Side Length|float|side',
+      'Number of Vertices|int|vertices, corners, number of corners', 'Angle|float|angles', 'Volume|float|', 'Is Filled|bool|filled, fill',
+      'Fill Colour|string|', 'Border Colour|string|outline colour'
+    ] },
+    { name: 'Bicycle', art: 'bicycle', attributes: [
+      BRAND, MODEL, COLOUR, PRICE, 'Number of Gears|int|gears, gear count, gear', 'Current Gear|int|', 'Speed|float|current speed, top speed',
+      'Frame Size|float|size', 'Frame Material|string|material', 'Wheel Size|float|wheel diameter, tyre size, tire size', 'Number of Wheels|int|wheels',
+      'Tyre Pressure|float|tire pressure, air pressure', 'Brake Type|string|brakes, brake', 'Weight|float|', 'Serial Number|string|serial no, frame number',
+      'Type|string|bicycle type, category', 'Has Bell|bool|bell'
+    ] },
+    { name: 'Product', art: 'product', attributes: [
+      'Product ID|int|id, product code, item code, sku', 'Name|string|product name, item name', BRAND, PRICE,
+      'Quantity|int|stock, qty, number of items', 'Category|string|type, product type', 'Description|string|details', 'Weight|float|',
+      COLOUR, 'Manufacturing Date|string|mfg date, date of manufacture', 'Expiry Date|string|expiration date, best before, use by date',
+      'Discount|float|offer', 'Barcode|string|bar code', 'Rating|float|ratings, review', 'Warranty Period|int|warranty',
+      'Size|string|dimensions', 'Supplier Name|string|supplier, seller, vendor'
+    ] },
+    { name: 'Movie', art: 'movie', attributes: [
+      'Title|string|name, movie name, movie title, film name', 'Director|string|director name', 'Producer|string|producer name',
+      'Actor|string|hero, lead actor, actors, cast', 'Actress|string|heroine, lead actress', 'Genre|string|category, type',
+      'Duration|int|length, run time, runtime, running time', 'Release Date|string|date of release', 'Release Year|int|year',
+      'Language|string|', 'Rating|float|ratings, imdb rating', 'Budget|double|cost', 'Collection|double|box office, box office collection, earnings, revenue',
+      'Music Director|string|music, composer', 'Certificate|string|censor rating, certification', 'Production Company|string|studio, banner, production house'
+    ] },
+    { name: 'Flight', art: 'flight', attributes: [
+      'Flight Number|string|flight no, number, id, flight id', 'Airline Name|string|airline, airlines, company', 'Source|string|origin, from, departure city, departure airport, starting point',
+      'Destination|string|to, arrival city, arrival airport', 'Departure Time|string|departure, take off time', 'Arrival Time|string|arrival, landing time',
+      'Date|string|flight date, journey date, date of journey', 'Duration|int|travel time, flight duration', 'Ticket Price|double|price, fare, cost, ticket fare',
+      'Seating Capacity|int|capacity, seats, number of seats, total seats', 'Available Seats|int|seats available, vacant seats',
+      'Number of Passengers|int|passengers, passenger count', 'Gate Number|int|gate, gate no', 'Terminal|string|terminal number',
+      'Pilot Name|string|pilot, captain', 'Status|string|flight status', 'Aircraft Type|string|aircraft, aircraft model, plane type', 'Altitude|float|height', 'Speed|float|'
+    ] },
+    { name: 'Animal', art: 'animal', attributes: [
+      'Name|string|animal name', 'Species|string|type, animal type, kind', 'Breed|string|', AGE, COLOUR, WEIGHT, HEIGHT, GENDER,
+      'Habitat|string|home, living place', 'Food|string|diet, food type, eating habit', 'Sound|string|voice', 'Number of Legs|int|legs',
+      'Lifespan|int|life span, life expectancy', 'Speed|float|', 'Has Tail|bool|tail', 'Is Domestic|bool|domestic, pet or wild', 'Owner Name|string|owner'
+    ] },
+    { name: 'House', art: 'house', attributes: [
+      'Door Number|string|house number, door no, house no, flat number', ADDRESS, 'Owner Name|string|owner', 'Number of Rooms|int|rooms',
+      'Number of Bedrooms|int|bedrooms, bhk', 'Number of Bathrooms|int|bathrooms', 'Number of Floors|int|floors, storeys, stories',
+      'Number of Windows|int|windows', 'Number of Doors|int|doors', 'Area|float|size, square feet, sq ft, built up area', COLOUR, PRICE,
+      'Rent|double|rent amount, monthly rent', 'House Type|string|type', 'Year Built|int|year of construction, built year, age',
+      'City|string|location, place', 'Pincode|int|pin code, zip code, postal code', 'Has Garden|bool|garden', 'Has Parking|bool|parking, garage'
+    ] },
+    { name: 'School', art: 'school', attributes: [
+      'Name|string|school name', ADDRESS, 'School Code|string|code, id, school id', 'Principal Name|string|principal, headmaster, head master',
+      'Number of Students|int|students, student count, strength, total students', 'Number of Teachers|int|teachers, teacher count, staff count',
+      'Number of Classrooms|int|classrooms, class rooms, number of rooms, rooms', 'Board|string|affiliation, syllabus', 'Medium|string|medium of instruction',
+      'Year Established|int|established year, established, year', PHONE, EMAIL, 'Website|string|web site, url', 'Type|string|school type',
+      'Fees|double|fee, school fees', 'City|string|location, place', 'Has Playground|bool|playground', 'Has Library|bool|library'
+    ] },
+    { name: 'Library', art: 'library', attributes: [
+      'Name|string|library name', ADDRESS, 'Library ID|int|id, code', 'Number of Books|int|books, total books, book count, book stock',
+      'Number of Members|int|members, member count', 'Librarian Name|string|librarian', 'Opening Time|string|open time, opening hours, timings, working hours',
+      'Closing Time|string|close time', 'Number of Shelves|int|shelves, racks, number of racks', 'Seating Capacity|int|seats, capacity',
+      'Membership Fee|double|fee, fees, membership fees', 'Fine Amount|double|fine, late fee', PHONE, EMAIL, 'Books Issued|int|issued books, number of books issued',
+      'Number of Journals|int|journals, magazines, newspapers', 'City|string|location, place'
+    ] },
+    { name: 'Smartphone', art: 'smartphone', attributes: PHONE_COMMON.concat([
+      'Refresh Rate|int|', 'Has Fingerprint Sensor|bool|fingerprint, fingerprint sensor, face unlock', 'WiFi|bool|wi-fi, has wifi', 'Bluetooth|bool|has bluetooth'
+    ]) },
+    { name: 'Restaurant', art: 'restaurant', attributes: [
+      'Name|string|restaurant name, hotel name', ADDRESS, PHONE, 'Owner Name|string|owner', 'Manager Name|string|manager',
+      'Rating|float|ratings, stars, review', 'Cuisine|string|cuisine type, food type', 'Menu|string|menu card, food items, dishes, menu items',
+      'Seating Capacity|int|seats, capacity, number of seats', 'Number of Tables|int|tables', 'Number of Staff|int|staff, employees, workers, number of employees',
+      'Opening Time|string|open time, opening hours, timings', 'Closing Time|string|close time', 'Is Vegetarian|bool|vegetarian, veg or non veg',
+      'Home Delivery|bool|delivery', 'License Number|string|fssai number, licence number', 'City|string|location, place', 'Average Cost|double|price, cost, average price', EMAIL
+    ] }
+  ];
+
+  /* Extra attributes, merged into the objects above. */
+  var MORE = {
+    "Person": [
+      "First Name|string|",
+      "Middle Name|string|",
+      "Last Name|string|surname, family name",
+      "Father Name|string|fathers name, father",
+      "Mother Name|string|mothers name, mother",
+      "Spouse Name|string|husband name, wife name",
+      "Religion|string|",
+      "Mother Tongue|string|native language",
+      "Qualification|string|education, degree",
+      "City|string|town",
+      "State|string|",
+      "Country Name|string|",
+      "Pincode|string|pin code, zip code, postal code",
+      "Place of Birth|string|birth place",
+      "Passport Number|string|passport",
+      "PAN Number|string|pan, pan card",
+      "Voter ID|string|voter id number",
+      "Driving License Number|string|licence number, driving licence",
+      "Skin Colour|string|complexion",
+      "Identification Mark|string|birth mark, mole",
+      "Hobbies|string|hobby",
+      "Skills|string|skill",
+      "Languages Known|string|language, languages",
+      "Nickname|string|pet name",
+      "Signature|string|",
+      "Photograph|string|photo",
+      "Birth Year|int|year of birth",
+      "Number of Children|int|children",
+      "Number of Siblings|int|siblings, brothers and sisters",
+      "Shoe Size|int|",
+      "Pulse Rate|int|heart rate",
+      "BMI|float|body mass index",
+      "Annual Income|double|income, salary",
+      "Is Employed|bool|employed",
+      "Is Married|bool|"
+    ],
+    "Student": [
+      "Father Name|string|fathers name, father",
+      "Mother Name|string|mothers name, mother",
+      "Parent Phone Number|string|parent contact, parents phone number, father phone number",
+      "Guardian Name|string|guardian",
+      "City|string|town",
+      "State|string|",
+      "Pincode|string|pin code, zip code",
+      "Nationality|string|",
+      "Religion|string|",
+      "Community|string|caste",
+      "Mother Tongue|string|language",
+      "Aadhaar Number|string|aadhaar, aadhar, aadhar number",
+      "Admission Date|string|date of admission, date of joining, joining date",
+      "University Name|string|university",
+      "Specialisation|string|specialization, major",
+      "Hostel Name|string|hostel",
+      "Blood Pressure|string|bp",
+      "Skills|string|skill",
+      "Hobbies|string|hobby",
+      "Sports|string|sport",
+      "Achievements|string|awards, award",
+      "Nickname|string|",
+      "Photograph|string|photo",
+      "Signature|string|",
+      "Batch|int|batch year",
+      "Roll Call Number|int|class roll number",
+      "Number of Subjects|int|subjects, subject",
+      "Number of Arrears|int|arrears, backlogs",
+      "Total Credits|int|credits",
+      "Rank|int|class rank",
+      "Room Number|int|hostel room number",
+      "Bus Number|int|bus route number, bus route",
+      "Passing Year|int|year of passing, graduation year",
+      "Percentage|float|",
+      "Internal Marks|float|internals",
+      "External Marks|float|external",
+      "Height|float|",
+      "Weight|float|",
+      "Is Hosteller|bool|hosteller, day scholar",
+      "Has Scholarship|bool|scholarship",
+      "Is Present|bool|present"
+    ],
+    "Employee": [
+      "Father Name|string|father",
+      "Office Location|string|work location, branch, office",
+      "Office Address|string|",
+      "City|string|",
+      "State|string|",
+      "Nationality|string|",
+      "Blood Group|string|blood type",
+      "Marital Status|string|married",
+      "Employment Type|string|job type, full time or part time",
+      "Bank Name|string|bank",
+      "Account Number|string|bank account number, account no",
+      "IFSC Code|string|ifsc",
+      "PAN Number|string|pan, pan card",
+      "Aadhaar Number|string|aadhaar, aadhar",
+      "PF Number|string|provident fund number, uan",
+      "Team Name|string|team",
+      "Project Name|string|project",
+      "Skills|string|skill",
+      "Official Email|string|office email, work email",
+      "Emergency Contact|string|emergency number",
+      "Grade|string|pay grade, level",
+      "Date of Resignation|string|leaving date, resignation date",
+      "Date of Retirement|string|retirement date",
+      "Photograph|string|photo",
+      "Extension Number|int|extension",
+      "Leave Balance|int|leaves, leave, number of leaves",
+      "Days Present|int|attendance",
+      "Overtime Hours|int|overtime",
+      "Probation Period|int|probation",
+      "Notice Period|int|",
+      "Seat Number|int|desk number, cabin number",
+      "Performance Rating|float|rating, performance",
+      "Height|float|",
+      "Weight|float|",
+      "Bonus|double|",
+      "Allowance|double|allowances",
+      "Deductions|double|deduction",
+      "Tax|double|income tax",
+      "Net Salary|double|take home salary",
+      "Provident Fund|double|pf",
+      "HRA|double|house rent allowance",
+      "Is Permanent|bool|permanent",
+      "Is Active|bool|status, active"
+    ],
+    "Book": [
+      "Subtitle|string|sub title",
+      "Co-Author|string|co author, second author",
+      "Editor|string|",
+      "Translator|string|",
+      "Illustrator|string|",
+      "Publication Place|string|place of publication",
+      "Publication Date|string|date of publication",
+      "Subject Area|string|topic",
+      "Series Name|string|series",
+      "Summary|string|description, blurb",
+      "Index|string|",
+      "Preface|string|",
+      "Dedication|string|",
+      "Barcode|string|bar code",
+      "Call Number|string|",
+      "Shelf Number|string|rack number, shelf, location",
+      "Binding Colour|string|spine colour",
+      "Paper Type|string|paper quality, paper",
+      "Format|string|ebook or print",
+      "Owner Name|string|owner",
+      "Borrower Name|string|borrower, issued to",
+      "Issue Date|string|date of issue",
+      "Due Date|string|return date",
+      "Condition|string|",
+      "Cover Image|string|cover picture, picture",
+      "Volume Number|int|volume",
+      "Number of Chapters|int|chapters, chapter",
+      "Number of Copies|int|copies, quantity, stock",
+      "Available Copies|int|",
+      "Font Size|int|",
+      "Number of Images|int|pictures, number of pictures, diagrams",
+      "Weight|float|",
+      "Height|float|",
+      "Width|float|breadth",
+      "Length|float|",
+      "Thickness|float|size",
+      "Discount|float|",
+      "Is Issued|bool|issued",
+      "Is Hardcover|bool|hardcover"
+    ],
+    "Car": [
+      "Variant|string|version",
+      "Car Type|string|type, body type",
+      "Interior Colour|string|seat colour",
+      "Owner Address|string|",
+      "Owner Phone Number|string|phone number, contact number",
+      "Insurance Number|string|insurance, policy number",
+      "Insurance Expiry Date|string|insurance validity",
+      "Registration Date|string|date of registration",
+      "Purchase Date|string|date of purchase",
+      "Last Service Date|string|service date",
+      "Tyre Type|string|tyres, tyre, tire",
+      "Fuel Injection Type|string|",
+      "Headlight Type|string|headlights, headlight",
+      "Music System|string|stereo, audio system",
+      "Drive Type|string|four wheel drive",
+      "Number of Gears|int|gears",
+      "Number of Airbags|int|airbags, airbag",
+      "Number of Cylinders|int|cylinders, engine cylinders",
+      "Horsepower|int|hp, bhp, power",
+      "Torque|int|",
+      "Number of Windows|int|windows",
+      "Number of Mirrors|int|mirrors, mirror",
+      "Service Interval|int|",
+      "Number of Owners|int|",
+      "Fuel Tank Capacity|float|tank capacity, fuel capacity",
+      "Odometer Reading|float|odometer, distance travelled, kilometers, km reading",
+      "Boot Space|float|boot capacity, luggage capacity",
+      "Length|float|",
+      "Width|float|",
+      "Height|float|",
+      "Weight|float|",
+      "Wheelbase|float|",
+      "Ground Clearance|float|",
+      "Tyre Size|float|tire size, wheel size",
+      "Tyre Pressure|float|tire pressure",
+      "Engine Temperature|float|temperature",
+      "Battery Voltage|float|battery",
+      "Acceleration|float|",
+      "Has Sunroof|bool|sunroof",
+      "Has AC|bool|ac, air conditioner, air conditioning",
+      "Has GPS|bool|gps, navigation",
+      "Has ABS|bool|abs",
+      "Has Power Steering|bool|power steering",
+      "Is Engine On|bool|engine status",
+      "Is Locked|bool|lock"
+    ],
+    "Mobile Phone": [
+      "Variant|string|",
+      "Serial Number|string|serial no",
+      "Display Type|string|screen type, amoled, lcd",
+      "Screen Resolution|string|resolution",
+      "SIM Operator|string|network provider, service provider, operator",
+      "Charger Type|string|charger",
+      "Port Type|string|port, usb type, charging port",
+      "Ringtone|string|",
+      "Wallpaper|string|",
+      "Language|string|",
+      "OS Version|string|software version, android version",
+      "IP Rating|string|water resistance",
+      "Material|string|body material",
+      "Owner Name|string|owner",
+      "Purchase Date|string|date of purchase",
+      "Launch Date|string|release date",
+      "MAC Address|string|",
+      "IP Address|string|",
+      "Number of SIM Slots|int|sim slots, sim, dual sim",
+      "Number of Cameras|int|cameras",
+      "Front Camera|int|selfie camera, front camera resolution",
+      "Charging Speed|int|charger wattage",
+      "Volume Level|int|volume",
+      "Brightness|int|",
+      "Warranty Period|int|warranty",
+      "Number of Contacts|int|contacts",
+      "Number of Apps|int|apps, applications",
+      "Number of Speakers|int|speakers, speaker",
+      "Length|float|height",
+      "Width|float|",
+      "Thickness|float|size",
+      "Data Balance|float|data usage, internet data",
+      "Talk Time|float|",
+      "Standby Time|float|battery life",
+      "SD Card Capacity|float|memory card, expandable storage",
+      "Has Headphone Jack|bool|headphone jack, earphone jack",
+      "Is Locked|bool|lock, password, screen lock",
+      "Has Flashlight|bool|flashlight, torch",
+      "Has NFC|bool|nfc",
+      "Has Hotspot|bool|hotspot",
+      "Is Switched On|bool|power, power status",
+      "Has FM Radio|bool|radio, fm",
+      "Is Charging|bool|charging",
+      "Silent Mode|bool|"
+    ],
+    "Smartphone": [
+      "Variant|string|",
+      "Serial Number|string|serial no",
+      "Display Type|string|screen type, amoled, lcd",
+      "Screen Resolution|string|resolution",
+      "SIM Operator|string|network provider, service provider, operator",
+      "Charger Type|string|charger",
+      "Port Type|string|port, usb type, charging port",
+      "Ringtone|string|",
+      "Wallpaper|string|",
+      "Language|string|",
+      "OS Version|string|software version, android version",
+      "IP Rating|string|water resistance",
+      "Material|string|body material",
+      "Owner Name|string|owner",
+      "Purchase Date|string|date of purchase",
+      "Launch Date|string|release date",
+      "MAC Address|string|",
+      "IP Address|string|",
+      "Number of SIM Slots|int|sim slots, sim, dual sim",
+      "Number of Cameras|int|cameras",
+      "Front Camera|int|selfie camera, front camera resolution",
+      "Charging Speed|int|charger wattage",
+      "Volume Level|int|volume",
+      "Brightness|int|",
+      "Warranty Period|int|warranty",
+      "Number of Contacts|int|contacts",
+      "Number of Apps|int|apps, applications",
+      "Number of Speakers|int|speakers, speaker",
+      "Length|float|height",
+      "Width|float|",
+      "Thickness|float|size",
+      "Data Balance|float|data usage, internet data",
+      "Talk Time|float|",
+      "Standby Time|float|battery life",
+      "SD Card Capacity|float|memory card, expandable storage",
+      "Has Headphone Jack|bool|headphone jack, earphone jack",
+      "Is Locked|bool|lock, password, screen lock",
+      "Has Flashlight|bool|flashlight, torch",
+      "Has NFC|bool|nfc",
+      "Has Hotspot|bool|hotspot",
+      "Is Switched On|bool|power, power status",
+      "Has FM Radio|bool|radio, fm",
+      "Is Charging|bool|charging",
+      "Silent Mode|bool|",
+      "Number of Sensors|int|sensors, sensor",
+      "Face ID Enabled|bool|face id",
+      "App Store|string|play store",
+      "Has Wireless Charging|bool|wireless charging",
+      "Has 5G|bool|5g support",
+      "Screen Time|float|"
+    ],
+    "Laptop": [
+      "Model Year|string|launch year",
+      "Laptop Type|string|type, category",
+      "Processor Brand|string|",
+      "Graphics Memory|string|vram",
+      "RAM Type|string|",
+      "Storage Type|string|",
+      "OS Version|string|software version",
+      "Screen Resolution|string|resolution",
+      "Display Type|string|screen type",
+      "Keyboard Type|string|keyboard",
+      "Touchpad Type|string|touchpad, trackpad, mouse pad",
+      "Port Types|string|ports type",
+      "Charger Type|string|charger, adapter",
+      "MAC Address|string|",
+      "IP Address|string|",
+      "Computer Name|string|device name, host name",
+      "User Name|string|owner name, owner",
+      "Purchase Date|string|date of purchase",
+      "Material|string|body material",
+      "Number of Cores|int|cores",
+      "Refresh Rate|int|",
+      "Number of USB Ports|int|",
+      "Number of Speakers|int|speakers, speaker",
+      "Webcam Resolution|int|webcam, camera",
+      "Fan Speed|int|fan",
+      "Volume Level|int|volume",
+      "Brightness|int|",
+      "Adapter Power|int|wattage",
+      "Processor Speed|float|clock speed, speed",
+      "Battery Life|float|backup, battery backup",
+      "Temperature|float|",
+      "Length|float|",
+      "Width|float|",
+      "Height|float|",
+      "Thickness|float|size",
+      "Has Touchscreen|bool|touchscreen, touch screen",
+      "Has Backlit Keyboard|bool|backlit keyboard, backlight",
+      "Has Fingerprint Sensor|bool|fingerprint",
+      "WiFi|bool|wi-fi",
+      "Bluetooth|bool|",
+      "Has DVD Drive|bool|dvd drive, cd drive",
+      "Has HDMI Port|bool|hdmi",
+      "Is Charging|bool|charging",
+      "Is Switched On|bool|power status"
+    ],
+    "Bank Account": [
+      "Joint Holder Name|string|joint holder",
+      "Father Name|string|",
+      "Date of Birth|string|dob",
+      "Gender|string|",
+      "Occupation|string|job",
+      "Aadhaar Number|string|aadhaar, aadhar",
+      "MICR Code|string|micr",
+      "SWIFT Code|string|swift",
+      "Branch Address|string|",
+      "Branch Code|string|",
+      "Currency|string|",
+      "Debit Card Number|string|atm card number, atm card, debit card",
+      "Credit Card Number|string|credit card",
+      "Passbook Number|string|passbook",
+      "Cheque Book Number|string|cheque book, cheque number",
+      "UPI ID|string|upi",
+      "Password|string|net banking password",
+      "Account Status|string|status",
+      "Closing Date|string|account closing date",
+      "Last Transaction Date|string|transaction date",
+      "Transaction History|string|transactions, statement",
+      "Signature|string|",
+      "Photograph|string|photo",
+      "Mode of Operation|string|",
+      "Age|int|",
+      "Number of Transactions|int|transaction count",
+      "OTP|int|",
+      "CIBIL Score|int|credit score",
+      "Deposit Amount|double|deposit, last deposit",
+      "Withdrawal Amount|double|withdrawal, withdraw, last withdrawal",
+      "Withdrawal Limit|double|daily limit",
+      "Overdraft Limit|double|overdraft",
+      "Loan Amount|double|loan",
+      "Interest Earned|double|",
+      "Service Charge|double|charges",
+      "Available Balance|double|",
+      "Is Active|bool|active",
+      "Has Net Banking|bool|net banking, internet banking",
+      "Has Mobile Banking|bool|mobile banking",
+      "SMS Alerts|bool|sms alert"
+    ],
+    "Patient": [
+      "Date of Birth|string|dob",
+      "Father Name|string|",
+      "Guardian Name|string|guardian",
+      "Marital Status|string|married",
+      "Occupation|string|job",
+      "Email|string|email id",
+      "City|string|",
+      "Aadhaar Number|string|aadhaar, aadhar",
+      "Emergency Contact|string|emergency number",
+      "Allergies|string|allergy",
+      "Medical History|string|history, past illness",
+      "Family History|string|",
+      "Blood Sugar|string|sugar level, sugar, diabetes",
+      "Department|string|ward type",
+      "Nurse Name|string|nurse",
+      "Hospital Name|string|hospital",
+      "Visit Date|string|appointment date, date of visit",
+      "Appointment Time|string|",
+      "Follow Up Date|string|next visit, review date",
+      "Test Results|string|lab report, reports, test, report",
+      "Scan Report|string|x ray, scan",
+      "Surgery Details|string|surgery, operation",
+      "Vaccination Status|string|vaccination, vaccine",
+      "Insurance Number|string|insurance, policy number",
+      "Diet Plan|string|diet",
+      "Patient Type|string|in patient or out patient",
+      "Treatment Status|string|status, health status",
+      "Pulse Rate|int|pulse, heart rate",
+      "Oxygen Level|int|spo2, oxygen",
+      "Respiratory Rate|int|breathing rate",
+      "Cholesterol|int|",
+      "Number of Visits|int|visits",
+      "Days Admitted|int|number of days",
+      "BMI|float|body mass index",
+      "Haemoglobin|float|hemoglobin, hb",
+      "Consultation Fee|double|doctor fee",
+      "Advance Paid|double|deposit",
+      "Medicine Charges|double|",
+      "Is Admitted|bool|admitted",
+      "Has Insurance|bool|"
+    ],
+    "Shape": [
+      "Shape ID|string|id",
+      "Unit|string|units of measurement",
+      "Line Style|string|border style",
+      "Pattern|string|texture",
+      "Label|string|",
+      "Number of Edges|int|edges, edge",
+      "Number of Faces|int|faces",
+      "Number of Diagonals|int|diagonals, diagonal",
+      "Lines of Symmetry|int|symmetry",
+      "Rotation|int|rotation angle",
+      "Layer|int|z index",
+      "Depth|float|",
+      "Slant Height|float|",
+      "Apothem|float|",
+      "Major Axis|float|",
+      "Minor Axis|float|",
+      "Surface Area|float|total surface area",
+      "Lateral Surface Area|float|",
+      "Diagonal Length|float|",
+      "Interior Angle|float|internal angle",
+      "Exterior Angle|float|",
+      "Sum of Angles|float|sum of interior angles",
+      "X Coordinate|float|x position, x",
+      "Y Coordinate|float|y position, y",
+      "Centre|float|center, centre point, position",
+      "Border Width|float|border thickness, line width",
+      "Opacity|float|transparency",
+      "Thickness|float|",
+      "Arc Length|float|",
+      "Chord Length|float|chord",
+      "Semi Perimeter|float|",
+      "Is Regular|bool|regular",
+      "Is Symmetrical|bool|symmetrical",
+      "Is 3D|bool|three dimensional, 2d or 3d",
+      "Is Closed|bool|closed",
+      "Is Convex|bool|convex"
+    ],
+    "Bicycle": [
+      "Owner Name|string|owner",
+      "Seat Colour|string|",
+      "Seat Type|string|seat, saddle",
+      "Handlebar Type|string|handlebar, handle",
+      "Tyre Type|string|tyres, tyre, tire",
+      "Suspension Type|string|suspension",
+      "Pedal Type|string|pedals, pedal",
+      "Chain Type|string|chain",
+      "Rim Material|string|rim, rims",
+      "Mudguard Type|string|mudguard",
+      "Lock Type|string|lock",
+      "Purchase Date|string|date of purchase",
+      "Manufacturing Year|string|year",
+      "Condition|string|",
+      "Number of Seats|int|seats",
+      "Number of Spokes|int|spokes, spoke",
+      "Number of Pedals|int|",
+      "Rider Age Group|int|age group",
+      "Seat Height|float|saddle height",
+      "Length|float|",
+      "Width|float|",
+      "Height|float|",
+      "Maximum Load|float|load capacity, load",
+      "Distance Travelled|float|distance, odometer",
+      "Tyre Width|float|",
+      "Chain Length|float|",
+      "Crank Length|float|crank",
+      "Wheelbase|float|",
+      "Has Carrier|bool|carrier",
+      "Has Basket|bool|basket",
+      "Has Stand|bool|stand",
+      "Has Mudguard|bool|",
+      "Has Reflector|bool|reflector, reflectors",
+      "Has Headlight|bool|headlight, light, lamp",
+      "Is Electric|bool|electric",
+      "Is Foldable|bool|foldable",
+      "Has Bottle Holder|bool|bottle holder"
+    ],
+    "Product": [
+      "Model|string|model number",
+      "Manufacturer Name|string|made by",
+      "Batch Number|string|batch",
+      "Serial Number|string|serial no",
+      "Material|string|",
+      "Country of Origin|string|made in, origin, country",
+      "Ingredients|string|",
+      "Image|string|photo, picture",
+      "Package Type|string|packaging, package",
+      "Delivery Date|string|",
+      "Purchase Date|string|",
+      "Availability Status|string|status",
+      "Return Policy|string|return period",
+      "Shelf Number|string|location, aisle",
+      "HSN Code|string|hsn",
+      "Flavour|string|flavor",
+      "Unit|string|unit of measure",
+      "Number of Units Sold|int|sales, sold quantity, units sold",
+      "Reorder Level|int|minimum stock",
+      "Number of Reviews|int|reviews count",
+      "Length|float|",
+      "Width|float|",
+      "Height|float|",
+      "Volume|float|",
+      "Net Weight|float|",
+      "Gross Weight|float|",
+      "Cost Price|double|",
+      "Selling Price|double|sale price",
+      "GST|double|tax",
+      "Delivery Charge|double|shipping charge",
+      "Total Value|double|total price",
+      "Profit|double|",
+      "Is Available|bool|available, in stock",
+      "Is Returnable|bool|returnable",
+      "Is Perishable|bool|perishable",
+      "Is Recyclable|bool|recyclable"
+    ],
+    "Movie": [
+      "Movie ID|string|id",
+      "Writer|string|story writer, author, story",
+      "Screenplay|string|",
+      "Dialogue Writer|string|dialogues, dialogue",
+      "Cinematographer|string|camera man, cinematography",
+      "Editor|string|",
+      "Choreographer|string|",
+      "Singer|string|singers",
+      "Lyricist|string|",
+      "Villain|string|",
+      "Comedian|string|",
+      "Supporting Actor|string|supporting cast",
+      "Art Director|string|",
+      "Stunt Master|string|fight master, action director",
+      "Distributor|string|",
+      "Country|string|",
+      "Trailer|string|",
+      "Poster|string|",
+      "Synopsis|string|plot, summary, description",
+      "Subtitle Language|string|subtitles",
+      "OTT Platform|string|ott, streaming platform",
+      "Sound Format|string|audio",
+      "Shooting Location|string|location",
+      "Awards|string|award",
+      "Review|string|reviews",
+      "Verdict|string|hit or flop, result",
+      "Sequel Name|string|sequel, part",
+      "Number of Songs|int|songs, song",
+      "Number of Theatres|int|theatres, theaters",
+      "Number of Shows|int|shows",
+      "Days Running|int|number of days",
+      "Number of Actors|int|cast size",
+      "Resolution|float|",
+      "Popularity|float|",
+      "Ticket Price|double|price",
+      "Profit|double|",
+      "Is 3D|bool|3d",
+      "Is Dubbed|bool|dubbed",
+      "Is Remake|bool|remake",
+      "Is Released|bool|released"
+    ],
+    "Flight": [
+      "Airline Code|string|",
+      "Aircraft Registration Number|string|registration number, tail number",
+      "Source Airport Code|string|source code",
+      "Destination Airport Code|string|destination code",
+      "Co-Pilot Name|string|co pilot, copilot",
+      "Route|string|",
+      "Stopover City|string|stopover, layover, via",
+      "Flight Type|string|domestic or international, type",
+      "Travel Class|string|class",
+      "Booking Reference|string|pnr, pnr number",
+      "Actual Departure Time|string|",
+      "Actual Arrival Time|string|",
+      "Boarding Time|string|",
+      "Check In Time|string|",
+      "Check In Counter|string|counter",
+      "Baggage Belt|string|belt number",
+      "Meal Type|string|meal, food",
+      "Manufacturer|string|aircraft manufacturer",
+      "Runway Number|string|runway",
+      "Weather Condition|string|weather",
+      "Number of Crew Members|int|crew, cabin crew, crew members, air hostess",
+      "Booked Seats|int|seats booked",
+      "Business Class Seats|int|",
+      "Economy Class Seats|int|",
+      "Number of Stops|int|stops, stop",
+      "Number of Engines|int|engines, engine",
+      "Delay Time|int|delay",
+      "Number of Exits|int|emergency exits",
+      "Number of Toilets|int|toilets, lavatories",
+      "Distance|float|",
+      "Fuel Level|float|fuel",
+      "Fuel Capacity|float|",
+      "Baggage Allowance|float|baggage, luggage, luggage limit",
+      "Wingspan|float|wings",
+      "Length|float|",
+      "Weight|float|",
+      "Temperature|float|",
+      "Tax|double|",
+      "Cargo Weight|double|cargo",
+      "Is Delayed|bool|delayed",
+      "Has WiFi|bool|wifi",
+      "Is Cancelled|bool|cancelled"
+    ],
+    "Animal": [
+      "Animal ID|string|id, tag number",
+      "Scientific Name|string|",
+      "Family|string|",
+      "Animal Class|string|class, mammal or bird",
+      "Eye Colour|string|",
+      "Skin Type|string|skin, fur, fur type, coat, feathers",
+      "Pattern|string|stripes, spots, markings",
+      "Body Shape|string|",
+      "Ear Type|string|ears, ear",
+      "Teeth Type|string|teeth",
+      "Claws|string|",
+      "Horns|string|horn",
+      "Zoo Name|string|zoo",
+      "Country of Origin|string|origin",
+      "Date of Birth|string|dob",
+      "Behaviour|string|nature, temperament",
+      "Health Status|string|health",
+      "Vaccination Status|string|vaccination, vaccine",
+      "Reproduction Type|string|reproduction",
+      "Blood Type|string|warm blooded or cold blooded",
+      "Conservation Status|string|endangered",
+      "Activity Time|string|nocturnal",
+      "Number of Eyes|int|eyes",
+      "Number of Wings|int|wings",
+      "Number of Teeth|int|",
+      "Number of Offspring|int|offspring, babies",
+      "Gestation Period|int|",
+      "Length|float|size",
+      "Tail Length|float|",
+      "Body Temperature|float|temperature",
+      "Daily Food Quantity|float|food quantity",
+      "Has Wings|bool|",
+      "Can Fly|bool|fly",
+      "Can Swim|bool|swim",
+      "Is Wild|bool|wild",
+      "Is Herbivore|bool|herbivore",
+      "Is Carnivore|bool|carnivore",
+      "Is Vaccinated|bool|vaccinated",
+      "Is Pet|bool|pet"
+    ],
+    "House": [
+      "House Name|string|name",
+      "Street Name|string|street",
+      "Area Name|string|locality, colony",
+      "District|string|",
+      "State|string|",
+      "Country|string|",
+      "Landmark|string|",
+      "Roof Type|string|roof",
+      "Floor Type|string|flooring, floor material",
+      "Wall Material|string|walls, wall",
+      "Door Colour|string|",
+      "Facing Direction|string|facing, direction, vastu",
+      "Construction Type|string|material",
+      "Builder Name|string|builder, contractor",
+      "Tenant Name|string|tenant",
+      "Water Source|string|water supply, water",
+      "Electricity Connection Number|string|eb number, electricity number, electricity",
+      "Property Tax Number|string|",
+      "Registration Number|string|document number",
+      "Purchase Date|string|date of purchase",
+      "Furnishing Status|string|furnished",
+      "Ownership Type|string|own or rented",
+      "Condition|string|",
+      "Number of Balconies|int|balconies, balcony",
+      "Number of Kitchens|int|kitchens, kitchen",
+      "Number of Halls|int|halls, hall, living room",
+      "Number of Fans|int|fans, fan",
+      "Number of Lights|int|lights, light",
+      "Number of Residents|int|residents, family members, members",
+      "Water Tank Capacity|int|water tank",
+      "Parking Capacity|int|number of cars",
+      "Height|float|",
+      "Length|float|",
+      "Width|float|",
+      "Plot Area|float|land area, plot size",
+      "Carpet Area|float|",
+      "Security Deposit|double|advance",
+      "Property Tax|double|tax",
+      "Maintenance Charge|double|maintenance",
+      "Has Balcony|bool|",
+      "Has Lift|bool|lift, elevator",
+      "Has Terrace|bool|terrace",
+      "Has Solar Panels|bool|solar panel, solar",
+      "Has CCTV|bool|cctv, security",
+      "Has Swimming Pool|bool|swimming pool",
+      "Has Pooja Room|bool|pooja room",
+      "Is Rented|bool|rented"
+    ],
+    "School": [
+      "Vice Principal Name|string|vice principal",
+      "Correspondent Name|string|correspondent, chairman, management",
+      "District|string|",
+      "State|string|",
+      "Pincode|string|pin code, zip code",
+      "Country|string|",
+      "Fax Number|string|fax",
+      "Motto|string|slogan",
+      "Logo|string|",
+      "Uniform Colour|string|uniform",
+      "School Timings|string|timings, working hours",
+      "Opening Time|string|start time",
+      "Closing Time|string|end time",
+      "Grade|string|accreditation",
+      "Recognition Number|string|registration number, affiliation number",
+      "Number of Boys|int|boys",
+      "Number of Girls|int|girls",
+      "Number of Sections|int|sections, section",
+      "Number of Classes|int|classes, standards, grades",
+      "Number of Staff|int|non teaching staff, staff, employees",
+      "Number of Buses|int|buses, bus",
+      "Number of Labs|int|labs, lab, laboratories",
+      "Number of Computers|int|computers",
+      "Number of Toilets|int|toilets",
+      "Number of Books|int|books",
+      "Number of Departments|int|departments",
+      "Number of Floors|int|floors",
+      "Number of Buildings|int|buildings, building",
+      "Working Days|int|",
+      "Area|float|size, campus area",
+      "Pass Percentage|float|results, result, pass rate",
+      "Rating|float|rank, ranking",
+      "Student Teacher Ratio|float|",
+      "Admission Fee|double|",
+      "Annual Budget|double|budget",
+      "Has Laboratory|bool|laboratory",
+      "Has Computer Lab|bool|computer lab",
+      "Has Canteen|bool|canteen",
+      "Has Hostel|bool|hostel",
+      "Has Auditorium|bool|auditorium, hall",
+      "Has Transport|bool|transport",
+      "Has Smart Classrooms|bool|smart class, smart classroom",
+      "Is Government School|bool|government, private or government",
+      "Is Co-Educational|bool|co education, coed",
+      "Has Drinking Water|bool|drinking water"
+    ],
+    "Library": [
+      "Library Type|string|type",
+      "Assistant Librarian Name|string|assistant librarian",
+      "Institution Name|string|college name, school name",
+      "State|string|",
+      "Pincode|string|pin code",
+      "Website|string|web site, url",
+      "Weekly Holiday|string|holiday",
+      "Working Days|string|days open",
+      "Software Name|string|library software, software",
+      "Membership Type|string|",
+      "Catalogue|string|catalog",
+      "Rules|string|library rules",
+      "Book Categories|string|categories, category, genre",
+      "Floor Number|string|floor",
+      "Number of Staff|int|staff, employees",
+      "Number of Newspapers|int|",
+      "Number of Magazines|int|",
+      "Number of E-Books|int|ebooks, e books, digital books",
+      "Number of Computers|int|computers",
+      "Number of Tables|int|tables",
+      "Number of Chairs|int|chairs",
+      "Number of Sections|int|",
+      "Books Returned|int|returned books",
+      "Books Available|int|available books",
+      "Overdue Books|int|overdue",
+      "Loan Period|int|issue period, return days",
+      "Maximum Books per Member|int|book limit",
+      "Daily Visitors|int|visitors",
+      "Year Established|int|established year, established",
+      "Number of Reading Rooms|int|reading room, reading rooms",
+      "Number of CDs|int|cds, dvds",
+      "Area|float|size",
+      "Rating|float|",
+      "Annual Budget|double|budget",
+      "Security Deposit|double|deposit",
+      "Has Reading Room|bool|",
+      "Has WiFi|bool|wifi, internet",
+      "Has AC|bool|ac, air conditioned",
+      "Has CCTV|bool|cctv",
+      "Has Photocopier|bool|photocopier, xerox",
+      "Has Digital Section|bool|digital library",
+      "Is Open|bool|open status",
+      "Is Public|bool|public or private"
+    ],
+    "Restaurant": [
+      "Restaurant ID|string|id",
+      "Branch Name|string|branch",
+      "Restaurant Type|string|type",
+      "Chef Name|string|chef, cook, head chef",
+      "Website|string|web site, url",
+      "State|string|",
+      "Pincode|string|pin code",
+      "Landmark|string|",
+      "Weekly Holiday|string|holiday",
+      "Signature Dish|string|special dish, speciality, special",
+      "Payment Methods|string|payment mode, payment, upi",
+      "GST Number|string|gst",
+      "Delivery Partner|string|swiggy, zomato",
+      "Ambience|string|theme, decor",
+      "Logo|string|",
+      "Photos|string|photo",
+      "Number of Chefs|int|chefs, cooks",
+      "Number of Waiters|int|waiters, waiter, servers",
+      "Number of Chairs|int|chairs",
+      "Number of Branches|int|branches",
+      "Number of Floors|int|floors",
+      "Number of Menu Items|int|menu count",
+      "Year Established|int|established year, established",
+      "Daily Customers|int|customers, number of customers",
+      "Number of Reviews|int|reviews count",
+      "Delivery Time|int|",
+      "Waiting Time|int|",
+      "Delivery Radius|float|delivery distance",
+      "Discount|float|offer, offers",
+      "Area|float|size",
+      "Hygiene Rating|float|hygiene, cleanliness",
+      "Delivery Charge|double|",
+      "Daily Revenue|double|revenue, income, sales",
+      "Service Charge|double|",
+      "Minimum Order Value|double|minimum order",
+      "Has AC|bool|ac, air conditioned",
+      "Has Parking|bool|parking",
+      "Has WiFi|bool|wifi",
+      "Takeaway|bool|take away, parcel",
+      "Table Reservation|bool|reservation, booking",
+      "Outdoor Seating|bool|",
+      "Has Buffet|bool|buffet",
+      "Is Open|bool|open status",
+      "Has Bar|bool|bar",
+      "Family Room|bool|family section"
+    ]
+  };
+  objects.forEach(function (o) { o.attributes = o.attributes.concat(MORE[o.name]); });
+  // A product's manufacturer is listed separately from its brand.
+  objects.forEach(function (o) {
+    if (o.name !== 'Product') return;
+    o.attributes = o.attributes.map(function (a) {
+      return a.indexOf('Brand|') === 0 ? 'Brand|string|make, company, brand name, company name' : a;
+    }).map(function (a) {
+      return a.indexOf('Manufacturer Name|') === 0 ? 'Manufacturer Name|string|manufacturer, made by' : a;
+    });
+  });
+
+  root.OE = root.OE || {};
+  root.OE.DATA = objects;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* core.js - attribute matching and C++ generation (no screen code here). */
+(function (root) {
+  'use strict';
+  var OE = root.OE = root.OE || {};
+
+  /* Lower-case, trim, ignore punctuation, and treat Color = Colour, "no." = number. */
+  function normalize(text) {
+    return String(text)
+      .replace(/([a-z])([A-Z])/g, function (m, a, b) { return a + ' ' + b; }) // registerNumber
+      .toLowerCase()
+      .replace(/a\/c/g, 'ac')
+      .replace(/#/g, ' number ')
+      .replace(/['’.]/g, '')
+      .replace(/[^a-z0-9+\u0080-￿]+/g, ' ')
+      .replace(/\bcolor/g, 'colour')
+      .replace(/\b(no|num)\b(?=$)/g, 'number')
+      .replace(/\bno of\b/g, 'number of')
+      .trim();
+  }
+  function squash(text) { return normalize(text).replace(/ /g, ''); }
+  /* "NAME", " name " and "Name" all give the same key. */
+  function looseKey(text) {
+    return String(text).trim().toLowerCase().replace(/color/g, 'colour').replace(/[^a-z0-9\u0080-￿]+/g, '');
+  }
+
+  function parseAttribute(spec) {
+    var parts = String(spec).split('|');
+    return {
+      name: parts[0].trim(),
+      type: (parts[1] || '').trim() || guessType(parts[0]),
+      synonyms: (parts[2] || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean)
+    };
+  }
+
+  function guessType(name) {
+    var n = normalize(name);
+    if (/^(is|has) /.test(n)) return 'bool';
+    if (/(phone|mobile|account|registration|serial|door|flight|imei) ?number/.test(n)) return 'string';
+    if (/^number of|\b(age|year|count|quantity|semester|id)\b/.test(n)) return 'int';
+    if (/\b(price|salary|balance|cost|amount|fee|fees|rent|budget)\b/.test(n)) return 'double';
+    if (/\b(height|weight|length|width|area|speed|marks|rating|radius|percentage|temperature)\b/.test(n)) return 'float';
+    return 'string';
+  }
+
+  function findIn(attributes, key) {
+    var i, a, j;
+    // exact attribute names win over synonyms
+    for (i = 0; i < attributes.length; i++) if (squash(attributes[i].name) === key) return attributes[i];
+    for (i = 0; i < attributes.length; i++) {
+      a = attributes[i];
+      for (j = 0; j < a.synonyms.length; j++) if (squash(a.synonyms[j]) === key) return a;
+    }
+    return null;
+  }
+
+  /* Returns the matching attribute of the object, or null. */
+  function match(object, input) {
+    var text = normalize(input);
+    if (!text) return null;
+    var variants = [text];
+    var stripped = text.replace(/^(the|its|his|her|their|a|an) /, '');
+    var prefix = normalize(object.name) + ' ';
+    if (stripped.indexOf(prefix) === 0) stripped = stripped.slice(prefix.length);
+    if (stripped !== text) variants.push(stripped);
+    for (var v = 0; v < variants.length; v++) {
+      var key = variants[v].replace(/ /g, '');
+      var found = findIn(object.attributes, key) ||
+        (key.length > 3 && /s$/.test(key) ? findIn(object.attributes, key.slice(0, -1)) : null) ||
+        findIn(object.attributes, key + 's');
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function distance(a, b) {
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  /* two neighbouring letters typed in the wrong order, e.g. "emial" */
+  function isSwap(a, b) {
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length - 1; i++) {
+      if (a[i] !== b[i]) return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+    }
+    return false;
+  }
+
+  /* Spelling help only: the teacher must still click to accept it. */
+  function suggest(object, input) {
+    var key = squash(input), best = null, bestScore = 3;
+    if (key.length < 4) return null;
+    object.attributes.forEach(function (a) {
+      var target = squash(a.name);
+      var d = isSwap(key, target) ? 1 : distance(key, target);
+      if (d < bestScore && d <= (key.length > 6 ? 2 : 1)) { best = a; bestScore = d; }
+    });
+    return best;
+  }
+
+  var RESERVED = ('alignas alignof and asm auto bitand bitor bool break case catch char class compl concept const ' +
+    'continue default delete do double else enum explicit export extern false float for friend goto if inline int ' +
+    'long mutable namespace new noexcept not nullptr operator or private protected public register requires return ' +
+    'short signed sizeof static struct switch template this throw true try typedef typeid typename union unsigned ' +
+    'using virtual void volatile while xor string').split(' ');
+
+  function words(text) {
+    var ascii = String(text).normalize('NFD').replace(/[̀-ͯ]/g, '');
+    return ascii.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[^A-Za-z0-9]+/).filter(Boolean);
+  }
+  function cap(w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); }
+
+  function memberName(label, used) {
+    var w = words(label);
+    var id = w.map(function (x, i) { return i ? cap(x) : x.toLowerCase(); }).join('') || 'attribute';
+    if (/^[0-9]/.test(id)) id = 'value' + id;
+    if (RESERVED.indexOf(id) !== -1) id += 'Value';
+    var base = id, n = 2;
+    while (used[id]) id = base + (n++);
+    used[id] = true;
+    return id;
+  }
+
+  function className(objectName) {
+    var name = words(objectName).map(cap).join('') || 'MyObject';
+    if (/^[0-9]/.test(name)) name = 'Object' + name;
+    if (RESERVED.indexOf(name) !== -1) name += 'Object';
+    return name;
+  }
+
+  /* items: [{label, type}] -> {name, members:[{type, name}], code} */
+  function generateClass(objectName, items) {
+    var used = {}, name = className(objectName);
+    used[name] = true;
+    var members = items.map(function (it) { return { type: it.type, name: memberName(it.label, used) }; });
+    var needsString = members.some(function (m) { return m.type === 'string'; });
+    var code = (needsString ? '#include <string>\nusing namespace std;\n\n' : '') +
+      'class ' + name + '\n{\n' +
+      members.map(function (m) { return '    ' + m.type + ' ' + m.name + ';\n'; }).join('') +
+      '};\n';
+    return { name: name, members: members, needsString: needsString, code: code };
+  }
+
+  OE.core = {
+    normalize: normalize, looseKey: looseKey, squash: squash, parseAttribute: parseAttribute,
+    guessType: guessType, match: match, suggest: suggest, generateClass: generateClass
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* illustrations.js - original SVG drawings (viewBox 400 x 360), stored locally. */
+(function (root) {
+  'use strict';
+  var OE = root.OE = root.OE || {};
+  var K = '#1d2340'; // outline colour
+
+  function r(x, y, w, h, fill, rx, extra) {
+    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (rx || 0) + '" fill="' + fill + '" ' + (extra || '') + '/>';
+  }
+  function c(x, y, rad, fill, extra) {
+    return '<circle cx="' + x + '" cy="' + y + '" r="' + rad + '" fill="' + fill + '" ' + (extra || '') + '/>';
+  }
+  function p(d, fill, extra) { return '<path d="' + d + '" fill="' + (fill || 'none') + '" ' + (extra || '') + '/>'; }
+  function line(d, colour, width) {
+    return '<path d="' + d + '" fill="none" stroke="' + (colour || K) + '" stroke-width="' + (width || 5) + '"/>';
+  }
+  function text(x, y, s, size, fill) {
+    return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="800" font-size="' +
+      size + '" fill="' + fill + '" stroke="none">' + s + '</text>';
+  }
+  function face(x, y, rad, skin) {
+    return c(x, y, rad, skin) + c(x - rad * 0.36, y - 2, 4.5, K, 'stroke="none"') + c(x + rad * 0.36, y - 2, 4.5, K, 'stroke="none"') +
+      line('M' + (x - rad * 0.35) + ' ' + (y + rad * 0.38) + ' q' + (rad * 0.35) + ' ' + (rad * 0.3) + ' ' + (rad * 0.7) + ' 0', K, 4);
+  }
+  /* head-and-shoulders figure with legs */
+  function figure(o) {
+    var x = o.x || 200;
+    return r(x - 42, 252, 34, 86, o.legs, 10) + r(x + 8, 252, 34, 86, o.legs, 10) +
+      r(x - 52, 328, 48, 20, K, 10) + r(x + 4, 328, 48, 20, K, 10) +
+      p('M' + (x - 62) + ' 140 q-34 16 -40 96 l26 8 q10 -46 24 -62 z', o.shirt) +
+      p('M' + (x + 62) + ' 140 q34 16 40 96 l-26 8 q-10 -46 -24 -62 z', o.shirt) +
+      c(x - 89, 250, 15, o.skin) + c(x + 89, 250, 15, o.skin) +
+      p('M' + (x - 64) + ' 262 v-96 q0 -40 64 -40 q64 0 64 40 v96 z', o.shirt) +
+      face(x, 76, 52, o.skin) +
+      p('M' + (x - 54) + ' 76 q-4 -62 54 -62 q58 0 54 62 q-14 -30 -30 -34 q-30 20 -78 34 z', o.hair);
+  }
+  function phone(body, screenFill, icons, notch) {
+    var s = r(122, 12, 156, 336, body, 28) + r(134, 42, 132, 270, screenFill, 8) + notch;
+    if (icons) {
+      var colours = ['#ff6b6b', '#ffd43b', '#51cf66', '#4dabf7', '#cc5de8', '#ff922b', '#20c997', '#f06595', '#748ffc'];
+      for (var i = 0; i < 9; i++) s += r(146 + (i % 3) * 40, 110 + Math.floor(i / 3) * 44, 28, 28, colours[i], 8);
+      s += text(200, 86, '10:30', 28, '#fff') + r(146, 260, 108, 34, '#ffffff', 16);
+    }
+    return s;
+  }
+
+  var art = {
+    person: function () { return figure({ shirt: '#4c6ef5', legs: '#364fc7', skin: '#f2c29b', hair: '#4a2c17' }); },
+    student: function () {
+      return r(246, 140, 62, 116, '#f76707', 24) +
+        figure({ x: 190, shirt: '#12b886', legs: '#1c4f82', skin: '#e8ad7f', hair: '#1f1a17' }) +
+        p('M190 0 L272 28 L190 56 L108 28 Z', '#343a70') + r(150, 38, 80, 16, '#343a70', 4) +
+        line('M250 32 v44', '#ffd43b', 6) + c(250, 80, 8, '#ffd43b') +
+        r(152, 186, 76, 56, '#ffd43b', 6) + line('M190 190 v50', K, 4) + line('M160 204 h20 M160 220 h20 M200 204 h20 M200 220 h20', K, 3);
+    },
+    employee: function () {
+      return figure({ x: 182, shirt: '#495057', legs: '#343a40', skin: '#d99a6c', hair: '#201a16' }) +
+        p('M162 128 L182 160 L202 128 Z', '#fff') + p('M182 148 l-11 18 11 62 11 -62 z', '#e03131') +
+        r(212, 172, 34, 42, '#fff', 4) + c(229, 186, 8, '#4dabf7') + line('M219 204 h20', K, 4) +
+        r(268, 262, 96, 70, '#a0622d', 10) + line('M294 262 v-16 h44 v16', K, 7) + r(306, 286, 20, 14, '#ffd43b', 3);
+    },
+    book: function () {
+      return r(96, 36, 228, 300, '#fff', 10) + line('M112 326 h204 M112 316 h204', '#adb5bd', 4) +
+        r(74, 18, 232, 292, '#e8590c', 12) + r(74, 18, 34, 292, '#b83c0a', 10) +
+        r(130, 56, 152, 82, '#fff3bf', 8) + text(206, 96, 'C++', 40, K) + text(206, 124, 'PROGRAMMING', 16, K) +
+        c(206, 212, 48, '#4dabf7') + text(206, 228, '{ }', 42, '#fff') +
+        p('M250 310 v42 l16 -13 16 13 v-42 z', '#ffd43b');
+    },
+    car: function () {
+      return p('M18 262 v-60 q4 -24 36 -30 l46 -8 46 -62 q10 -12 28 -12 h78 q20 0 34 14 l54 62 q40 8 44 44 v52 q0 10 -12 10 h-342 q-12 0 -12 -10 z', '#e03131') +
+        p('M122 164 l36 -48 q4 -6 14 -6 h30 v54 z', '#a5d8ff') + p('M216 110 h36 q12 0 22 10 l38 44 h-96 z', '#a5d8ff') +
+        line('M210 172 v92', K, 4) + r(172, 188, 26, 9, '#fff', 4) + r(226, 188, 26, 9, '#fff', 4) +
+        r(362, 208, 22, 22, '#ffd43b', 6) + r(16, 208, 18, 26, '#ff922b', 4) +
+        c(98, 272, 46, K) + c(98, 272, 21, '#ced4da') + c(306, 272, 46, K) + c(306, 272, 21, '#ced4da') +
+        line('M4 320 h392', '#868e96', 6);
+    },
+    mobile: function () {
+      /* a classic keypad phone */
+      var s = line('M250 40 v-30', K, 12) + r(116, 34, 168, 316, '#1c7ed6', 34) + r(136, 66, 128, 116, '#d3f9d8', 8) +
+        text(200, 118, '12:45', 34, K) + text(200, 158, 'MENU', 18, K) + line('M178 49 h44', K, 7);
+      var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
+      for (var i = 0; i < 12; i++) {
+        var x = 138 + (i % 3) * 46, y = 204 + Math.floor(i / 3) * 34;
+        s += r(x, y, 34, 25, '#fff', 9) + text(x + 17, y + 19, keys[i], 18, K);
+      }
+      return s;
+    },
+    smartphone: function () {
+      return r(276, 96, 10, 50, K, 4) + phone('#212529', '#5f3dc4', true, r(170, 22, 60, 12, '#495057', 6) + c(246, 28, 5, '#4dabf7')) +
+        line('M170 330 h60', '#adb5bd', 7);
+    },
+    laptop: function () {
+      return r(68, 44, 264, 196, '#343a40', 16) + r(82, 58, 236, 168, '#1864ab', 6) +
+        r(104, 82, 120, 14, '#ffd43b', 7) + r(124, 108, 150, 14, '#8ce99a', 7) + r(124, 134, 90, 14, '#ff8787', 7) +
+        r(104, 160, 150, 14, '#fff', 7) + r(104, 186, 60, 14, '#ffd43b', 7) +
+        p('M68 240 h264 l52 66 h-368 z', '#ced4da') + p('M104 252 h192 l20 28 h-232 z', '#868e96') +
+        r(170, 285, 60, 14, '#adb5bd', 4) + r(16, 306, 368, 18, '#adb5bd', 9);
+    },
+    bank: function () {
+      return p('M200 14 L360 98 H40 Z', '#4c6ef5') + c(200, 68, 20, '#ffd43b') + text(200, 77, '₹', 26, K) +
+        r(56, 98, 288, 26, '#dbe4ff') + [76, 140, 232, 296].map(function (x) { return r(x, 124, 30, 130, '#fff', 4); }).join('') +
+        r(178, 168, 44, 86, '#5c3d2e', 6) + r(46, 254, 308, 22, '#bac8ff') + r(30, 276, 340, 22, '#91a7ff') +
+        c(312, 292, 46, '#ffd43b') + c(312, 292, 34, '#ffe066') + text(312, 308, '₹', 46, K);
+    },
+    patient: function () {
+      return r(36, 150, 26, 180, '#868e96', 8) + r(62, 236, 300, 46, '#e7f5ff', 8) + r(350, 210, 22, 120, '#868e96', 8) +
+        line('M60 282 h290', K, 8) + r(70, 196, 90, 46, '#fff', 18) + face(122, 178, 42, '#f2c29b') +
+        p('M80 172 q4 -46 46 -42 q36 4 38 36 q-40 -22 -84 6 z', '#5c3a21') +
+        r(94, 138, 56, 14, '#fff', 6) + p('M152 218 q80 -34 196 4 v36 h-196 z', '#74c0fc') +
+        line('M300 210 v-170 h38', '#868e96', 8) + r(318, 46, 40, 66, '#d0ebff', 10) + line('M338 112 q0 70 -74 112', '#4dabf7', 4) +
+        r(186, 42, 64, 64, '#fff', 12) + p('M208 52 h20 v12 h12 v20 h-12 v12 h-20 v-12 h-12 v-20 h12 z', '#e03131');
+    },
+    shape: function () {
+      return r(46, 40, 130, 130, '#4dabf7', 6) + c(286, 108, 70, '#ff6b6b') +
+        p('M112 196 L190 330 H34 Z', '#ffd43b') + p('M290 196 l68 49 -26 80 h-84 l-26 -80 z', '#51cf66') +
+        line('M286 108 h70', '#fff', 5) + c(286, 108, 6, '#fff', 'stroke="none"');
+    },
+    bicycle: function () {
+      function wheel(x) {
+        var s = c(x, 250, 74, 'none', 'stroke-width="14"') + c(x, 250, 60, 'none', 'stroke="#adb5bd" stroke-width="4"');
+        for (var a = 0; a < 8; a++) {
+          var t = a * Math.PI / 4;
+          s += line('M' + x + ' 250 l' + (60 * Math.cos(t)).toFixed(1) + ' ' + (60 * Math.sin(t)).toFixed(1), '#adb5bd', 3);
+        }
+        return s + c(x, 250, 10, K);
+      }
+      return wheel(92) + wheel(308) +
+        line('M92 250 L156 148 H278 L200 250 Z M156 148 L200 250 M278 148 L308 250', '#e8590c', 13) +
+        line('M156 148 L146 116', K, 10) + p('M116 104 h62 q6 16 -14 18 l-40 -4 z', K) +
+        line('M278 148 L266 100 h34 q20 2 14 24', K, 10) + c(200, 250, 24, '#ffd43b') + line('M200 250 l26 30 h18', K, 9);
+    },
+    product: function () {
+      return p('M70 110 L200 56 L330 110 L200 166 Z', '#ffd8a8') + p('M70 110 L200 166 V330 L70 270 Z', '#e8a15a') +
+        p('M330 110 L200 166 V330 L330 270 Z', '#c97f38') + p('M128 86 L260 140 v54 l-24 -10 -20 24 -18 -18 v-24 L106 95 Z', '#fff3bf') +
+        r(224, 228, 82, 48, '#fff', 4, 'transform="skewY(-22) translate(0 96)"') +
+        line('M236 275 v26 M246 271 v26 M253 268 v26 M265 263 v26 M275 259 v26 M284 255 v26', K, 4) +
+        c(322, 66, 40, '#e03131') + text(322, 76, 'SALE', 26, '#fff');
+    },
+    movie: function () {
+      var stripes = '';
+      for (var i = 0; i < 5; i++) stripes += p('M' + (70 + i * 54) + ' 96 l30 0 -22 40 -30 0 z', '#fff', 'stroke="none"');
+      return r(48, 136, 304, 196, '#343a40', 14) + r(48, 96, 304, 40, K, 6) + stripes +
+        p('M46 92 L330 22 l10 38 L56 130 Z', K) + p('M84 83 l30 -7 -10 36 -30 8 z M150 66 l30 -7 -10 36 -30 8 z M216 50 l30 -7 -10 36 -30 8 z M282 34 l30 -7 -10 36 -30 8 z', '#fff', 'stroke="none"') +
+        line('M70 182 h260 M70 232 h260 M180 232 v80', '#adb5bd', 4) + c(120, 274, 26, '#ffd43b') + p('M112 260 l24 14 -24 14 z', K) +
+        r(204, 252, 116, 14, '#4dabf7', 7) + r(204, 280, 80, 14, '#ff8787', 7);
+    },
+    flight: function () {
+      return c(78, 78, 34, '#ffd43b') + p('M24 312 q10 -40 50 -30 q18 -36 58 -12 q40 -6 36 42 z', '#d0ebff') +
+        p('M250 306 q8 -34 42 -24 q24 -30 56 -2 q34 -4 30 26 z', '#d0ebff') +
+        p('M176 190 L112 300 h42 l100 -108 z', '#4c6ef5') +
+        p('M34 148 l34 -6 34 34 h180 q84 6 90 26 q-6 24 -86 26 h-176 q-60 -10 -76 -80 z', '#fff') +
+        p('M38 146 l-6 -78 h34 l60 90 z', '#e03131') +
+        p('M174 196 L130 116 h36 l94 76 z', '#748ffc') +
+        [132, 164, 196, 228, 260].map(function (x) { return c(x, 196, 9, '#74c0fc'); }).join('') +
+        p('M312 184 q30 2 42 16 h-44 z', '#74c0fc');
+    },
+    animal: function () {
+      /* a friendly dog */
+      return p('M282 262 q60 -10 56 -80 q34 62 -10 108 q-20 20 -46 10 z', '#c97f38') +
+        p('M118 330 q-18 -150 82 -150 q100 0 82 150 z', '#e8a15a') + p('M160 330 q-6 -96 40 -96 q46 0 40 96 z', '#fff3e0') +
+        r(132, 312, 56, 34, '#e8a15a', 17) + r(212, 312, 56, 34, '#e8a15a', 17) +
+        p('M108 58 q-66 6 -52 112 q34 14 62 -38 z', '#8d5524') + p('M292 58 q66 6 52 112 q-34 14 -62 -38 z', '#8d5524') +
+        c(200, 118, 96, '#e8a15a') + p('M146 148 q54 -46 108 0 q6 58 -54 58 q-60 0 -54 -58 z', '#fff3e0') +
+        c(164, 98, 11, K) + c(236, 98, 11, K) + p('M180 140 q20 -14 40 0 q-4 22 -20 22 q-16 0 -20 -22 z', K) +
+        line('M200 162 v12 q-12 14 -28 4 M200 174 q12 14 28 4', K, 5) + p('M188 184 q12 36 26 0 z', '#ff6b6b') +
+        r(150, 208, 100, 18, '#4c6ef5', 9) + c(200, 236, 14, '#ffd43b');
+    },
+    house: function () {
+      function win(x, y) { return r(x, y, 62, 56, '#a5d8ff', 6) + line('M' + (x + 31) + ' ' + y + ' v56 M' + x + ' ' + (y + 28) + ' h62', K, 4); }
+      return r(270, 50, 34, 80, '#a0522d', 3) + r(78, 158, 244, 170, '#ffe066', 4) + p('M44 170 L200 36 L356 170 Z', '#e03131') +
+        c(200, 118, 26, '#a5d8ff') + win(100, 188) + win(238, 188) + r(174, 232, 52, 96, '#8d5524', 24) + c(214, 282, 5, '#ffd43b') +
+        c(52, 286, 34, '#40c057') + r(46, 310, 12, 22, '#8d5524') + c(350, 292, 30, '#40c057') + r(344, 312, 12, 20, '#8d5524') +
+        r(14, 328, 372, 18, '#69db7c', 9);
+    },
+    school: function () {
+      var s = line('M200 70 V12', K, 6) + p('M203 14 h54 l-12 16 12 16 h-54 z', '#ff922b') +
+        r(36, 164, 328, 166, '#ffa94d', 4) + r(24, 148, 352, 22, '#c92a2a', 4) + r(136, 104, 128, 226, '#ffc078', 4) +
+        p('M122 110 L200 58 L278 110 Z', '#c92a2a') + c(200, 134, 22, '#fff') + line('M200 134 v-14 M200 134 h11', K, 4) +
+        r(150, 170, 100, 30, '#fff', 4) + text(200, 192, 'SCHOOL', 20, K) + r(172, 252, 56, 78, '#5c3d2e', 4) + line('M200 252 v78', '#fff', 3);
+      [54, 96, 278, 320].forEach(function (x) { s += r(x, 190, 30, 40, '#a5d8ff', 4) + r(x, 260, 30, 40, '#a5d8ff', 4); });
+      return s + r(14, 328, 372, 18, '#69db7c', 9);
+    },
+    library: function () {
+      var s = r(36, 18, 328, 326, '#8d5524', 10);
+      var colours = ['#e03131', '#4c6ef5', '#12b886', '#ffd43b', '#ae3ec9', '#f76707', '#1098ad'];
+      [36, 140, 244].forEach(function (y, row) {
+        s += r(54, y, 292, 86, '#5c3d2e', 3);
+        var x = 62, i = row * 2;
+        while (x < 310) {
+          var w = 22 + (i * 7) % 15, h = 56 + (i * 11) % 26;
+          s += r(x, y + 86 - h, w, h, colours[i % colours.length], 3) + line('M' + (x + 4) + ' ' + (y + 100 - h) + ' h' + (w - 8), '#fff', 3);
+          x += w + 3; i++;
+        }
+      });
+      return s;
+    },
+    restaurant: function () {
+      var awning = '';
+      for (var i = 0; i < 6; i++) {
+        var x = 40 + i * 54, col = i % 2 ? '#fff' : '#e03131';
+        awning += p('M' + x + ' 106 h54 v40 q-27 30 -54 0 z', col);
+      }
+      return r(48, 112, 304, 222, '#ffe8cc', 4) + r(70, 36, 260, 62, '#5c3d2e', 12) + text(200, 79, 'RESTAURANT', 34, '#ffd43b') + awning +
+        r(74, 196, 128, 92, '#a5d8ff', 6) + r(248, 196, 76, 138, '#8d5524', 6) + c(262, 268, 5, '#ffd43b') +
+        c(138, 256, 25, '#fff') + c(138, 256, 14, '#ffd8a8') + line('M94 232 v48 M86 232 v14 q8 10 16 0 v-14', K, 4) +
+        line('M184 232 v48 M184 232 q-14 8 0 28', K, 4) + r(24, 332, 352, 16, '#adb5bd', 8);
+    },
+    generic: function (name) {
+      var letter = String(name || '?').trim().charAt(0).toUpperCase().replace(/[<>&"]/g, '?');
+      return p('M200 30 L340 104 L200 178 L60 104 Z', '#b197fc') + p('M60 104 L200 178 V336 L60 258 Z', '#845ef7') +
+        p('M340 104 L200 178 V336 L340 258 Z', '#7048e8') + text(200, 130, letter, 72, '#fff');
+    }
+  };
+
+  OE.ART_IDS = Object.keys(art);
+  OE.drawing = function (id, name) {
+    var draw = art[id] || art.generic;
+    return '<svg viewBox="0 -4 400 364" role="img" aria-label="Illustration" ' +
+      'stroke="' + K + '" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">' + draw(name) + '</svg>';
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* app.js - screen, teacher controls, challenge mode and saving. */
+(function () {
+  'use strict';
+  var OE = window.OE, core = OE.core;
+  var $ = function (id) { return document.getElementById(id); };
+  var COLOURS = ['#c2255c', '#1864ab', '#087f5b', '#5f3dc4', '#b84a00', '#0b7285', '#a61e4d', '#364fc7', '#2b6a30', '#862e9c', '#8d4a12', '#c92a2a'];
+  var STORE = 'objectExplorer.v1';
+  var MAX_LIMIT = 24;
+
+  var saved = load();
+  var objects = [];
+  var index = 0;
+  var accepted = [];   // [{label, key, type}]
+  var challenge = null; // running challenge, or null
+  var rounds = [];      // finished challenge rounds (this session)
+  var toastTimer = 0, lastFocus = null;
+
+  /* ---------- saved additions (kept in this browser) ---------- */
+  function emptyStore() { return { objects: [], extra: {}, capacity: 16 }; }
+  function clean(data) {
+    var out = emptyStore();
+    if (!data || typeof data !== 'object') return out;
+    (Array.isArray(data.objects) ? data.objects : []).forEach(function (o) {
+      if (o && typeof o.name === 'string' && o.name.trim() && Array.isArray(o.attributes)) {
+        out.objects.push({ name: o.name.trim().slice(0, 24), art: String(o.art || 'generic'), attributes: o.attributes.map(String) });
+      }
+    });
+    if (data.extra && typeof data.extra === 'object') {
+      Object.keys(data.extra).forEach(function (k) {
+        if (Array.isArray(data.extra[k])) out.extra[k] = data.extra[k].map(String);
+      });
+    }
+    var cap = parseInt(data.capacity, 10);
+    if (cap >= 6 && cap <= MAX_LIMIT) out.capacity = cap;
+    return out;
+  }
+  function load() {
+    try { return clean(JSON.parse(localStorage.getItem(STORE))); } catch (e) { return emptyStore(); }
+  }
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(saved)); return true; } catch (e) { return false; }
+  }
+  function buildObjects() {
+    var has = Object.prototype.hasOwnProperty;
+    objects = OE.DATA.concat(saved.objects).map(function (o) {
+      var extra = has.call(saved.extra, o.name) ? saved.extra[o.name] : [];
+      var seen = {};
+      var list = o.attributes.concat(extra).map(core.parseAttribute).filter(function (a) {
+        var key = 'k' + core.squash(a.name);
+        return seen[key] ? false : (seen[key] = true);
+      });
+      return { name: o.name, art: o.art, attributes: list };
+    });
+  }
+  function current() { return objects[index]; }
+  function capacity() { return challenge ? MAX_LIMIT : saved.capacity; }
+
+  /* ---------- drawing the screen ---------- */
+  function renderObject() {
+    var o = current();
+    $('title').textContent = o.name;
+    $('title').style.fontSize = o.name.length > 16 ? '46px' : '';
+    $('art').innerHTML = OE.drawing(o.art, o.name);
+    $('select').value = String(index);
+    renderLabels();
+  }
+  function renderSelect() {
+    $('select').innerHTML = '';
+    objects.forEach(function (o, i) {
+      var opt = document.createElement('option');
+      opt.value = i; opt.textContent = (i + 1) + '. ' + o.name;
+      $('select').appendChild(opt);
+    });
+    $('select').value = String(index);
+  }
+
+  /* Where label number i goes. Up to 12: one column each side. More: two
+     columns each side, the outer one shifted half a row so lines pass between. */
+  function slot(i, total) {
+    var ORDER = [2, 3, 1, 4, 0, 5];
+    var right = i % 2 === 1, k = Math.floor(i / 2), two = total > 12;
+    var outer = k >= 6, row = ORDER[k % 6], h = two ? 62 : 68;
+    var w = two ? 250 : 370;
+    var x = two ? (outer ? 14 : 290) : 90;
+    var y = two ? 14 + row * 94 + (outer ? 47 : 0) : 37 + row * 94;
+    if (right) x = 1600 - x - w;
+    return { x: x, y: y, w: w, h: h, right: right, outer: outer, two: two };
+  }
+
+  function fontFor(text, width, two) {
+    var longestWord = text.split(/\s+/).reduce(function (m, s) { return Math.max(m, s.length); }, 0);
+    var max = two ? 27 : 34;
+    var oneLine = Math.floor((width - 36) / (text.length * 0.6));
+    if (oneLine >= max - 4) return Math.min(max, oneLine);
+    return Math.max(15, Math.min(two ? 23 : 28, Math.floor((width - 36) / (longestWord * 0.64))));
+  }
+
+  function renderLabels(newIndex) {
+    var box = $('labels'), links = '';
+    while (box.children.length > accepted.length) box.removeChild(box.lastChild);
+    accepted.forEach(function (a, i) {
+      var el = box.children[i];
+      if (!el) { el = document.createElement('div'); el.appendChild(document.createElement('span')); box.appendChild(el); }
+      var s = slot(i, accepted.length), colour = COLOURS[i % COLOURS.length];
+      el.className = 'label' + (i === newIndex ? ' new' : '');
+      el.dataset.key = a.key;
+      el.firstChild.textContent = a.label;
+      el.style.cssText = 'left:' + s.x + 'px;top:' + s.y + 'px;width:' + s.w + 'px;height:' + s.h + 'px;background:' + colour +
+        ';font-size:' + fontFor(a.label, s.w, s.two) + 'px';
+      // connector line from the label to the edge of the picture circle
+      var cy = s.y + s.h / 2, ay = 290 + (cy - 290) * 0.62;
+      var dx = Math.sqrt(210 * 210 - (ay - 290) * (ay - 290));
+      var ax = s.right ? 800 + dx : 800 - dx;
+      var start = s.right ? s.x : s.x + s.w;
+      var points = [start + ',' + cy];
+      if (s.outer) points.push((s.right ? 1600 - 540 : 540) + ',' + cy);
+      points.push(ax + ',' + ay);
+      links += '<polyline points="' + points.join(' ') + '" stroke="' + colour + '"/><circle cx="' + ax + '" cy="' + ay + '" r="9" fill="' + colour + '"/>';
+    });
+    $('links').innerHTML = links;
+    $('counter').textContent = challenge ? 'Score: ' + accepted.length : accepted.length + ' / ' + Math.max(capacity(), accepted.length);
+    $('counter').title = 'Attributes identified';
+    updateButtons();
+  }
+
+  function updateButtons() {
+    var none = accepted.length === 0;
+    $('undo').disabled = none;
+    $('clear').disabled = none;
+    $('reveal').disabled = !!challenge;
+    $('cpp').disabled = !!challenge;
+    $('summary').disabled = !!challenge;
+    $('manage').disabled = !!challenge;
+    $('select').disabled = !!challenge;
+    $('prev').disabled = !!challenge;
+    $('next').disabled = !!challenge;
+    $('challenge').textContent = challenge ? '⏹ Challenge Controls' : '⏱ Challenge Mode';
+  }
+
+  /* ---------- messages ---------- */
+  function toast(kind, html, actions, stay) {
+    var t = $('toast');
+    clearTimeout(toastTimer);
+    t.hidden = true; void t.offsetWidth; // restart animation
+    t.className = kind;
+    t.innerHTML = html;
+    if (actions && actions.length) t.appendChild(buttonRow('actions', actions));
+    t.hidden = false;
+    if (!stay) toastTimer = setTimeout(hideToast, actions && actions.length ? 9000 : 3000);
+  }
+  function hideToast() { clearTimeout(toastTimer); $('toast').hidden = true; }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  function buttonRow(cls, actions) {
+    var row = document.createElement('div');
+    row.className = cls;
+    actions.forEach(function (a) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = a.text; b.className = a.cls || '';
+      b.onclick = a.run;
+      row.appendChild(b);
+    });
+    return row;
+  }
+
+  /* ---------- dialogs (own dialogs keep Full Screen on) ---------- */
+  function openDialog(html, actions) {
+    var d = $('dialog');
+    if ($('overlay').hidden) lastFocus = document.activeElement;
+    hideToast();
+    d.innerHTML = html;
+    d.appendChild(buttonRow('buttons', actions));
+    $('overlay').hidden = false;
+    var buttons = d.querySelectorAll('.buttons button');
+    // Enter should never confirm something destructive by accident
+    buttons[d.querySelector('.buttons .danger') ? 0 : buttons.length - 1].focus();
+    d.scrollTop = 0;
+  }
+  function closeDialog() {
+    $('overlay').hidden = true;
+    $('dialog').innerHTML = '';
+    $('input').focus();
+  }
+  function confirmThen(title, message, yesText, yes) {
+    openDialog('<h2>' + esc(title) + '</h2><p>' + esc(message) + '</p>', [
+      { text: 'Cancel', run: closeDialog },
+      { text: yesText, cls: 'danger', run: function () { closeDialog(); yes(); } }
+    ]);
+  }
+
+  /* ---------- adding attributes ---------- */
+  function add(raw, force) {
+    var text = String(raw).replace(/\s+/g, ' ').trim();
+    if (challenge && challenge.paused) { toast('dup', 'The challenge is paused. Resume it to add attributes.'); return; }
+    if (!text) { toast('dup', 'Type an attribute first.'); return; }
+    var o = current(), found = core.match(o, text);
+    if (!found && !force) {
+      var typed = core.looseKey(text);
+      // a duplicate of an attribute the teacher accepted by hand
+      var same = accepted.filter(function (a) { return core.looseKey(a.label) === typed; })[0];
+      if (same) return duplicate(same, text);
+      return wrong(text);
+    }
+    var item = found
+      ? { label: found.name, key: core.squash(found.name), type: found.type }
+      : { label: text, key: core.squash(text) || core.looseKey(text), type: core.guessType(text) };
+    var existing = accepted.filter(function (a) { return a.key === item.key; })[0];
+    if (existing) return duplicate(existing, text);
+    if (accepted.length >= capacity()) {
+      toast('dup', '<big>Maximum display capacity reached!</big>“' + esc(item.label) + '” is a valid attribute. Remove an existing attribute or reset the activity.', [
+        { text: 'Remove Last Attribute', run: function () { hideToast(); undo(); } },
+        { text: 'Reset Activity', cls: 'danger', run: reset }
+      ], true);
+      return;
+    }
+    accepted.push(item);
+    $('input').value = '';
+    renderLabels(accepted.length - 1);
+    var note = core.looseKey(text) !== core.looseKey(item.label) ? ' <small>(you typed “' + esc(text) + '”)</small>' : '';
+    toast('ok', '✔ ' + esc(item.label) + ' added!' + note);
+    if (challenge) {
+      var allFound = o.attributes.every(function (a) { return accepted.some(function (x) { return x.key === core.squash(a.name); }); });
+      if (allFound || accepted.length >= capacity()) finishChallenge(allFound ? 'Every suggested attribute found!' : 'The board is full!');
+    }
+  }
+  function duplicate(existing, text) {
+    if (challenge) challenge.duplicates++;
+    var el = Array.prototype.filter.call($('labels').children, function (n) { return n.dataset.key === existing.key; })[0];
+    if (el) { el.classList.remove('new', 'flash'); void el.offsetWidth; el.classList.add('flash'); }
+    var same = core.looseKey(existing.label) !== core.looseKey(text) ? ' <small>(same as ' + esc(existing.label) + ')</small>' : '';
+    toast('dup', '<big>Already added! Try another attribute.</big>' + same);
+    $('input').select();
+  }
+  function wrong(text) {
+    if (challenge) challenge.wrong++;
+    var o = current(), near = core.suggest(o, text), actions = [];
+    if (near) actions.push({ text: 'Did you mean “' + near.name + '”?', cls: 'primary', run: function () { hideToast(); add(near.name); $('input').focus(); } });
+    actions.push({ text: 'Teacher: add “' + text + '” to ' + o.name + ' list', run: function () { hideToast(); expand(o.name, text); add(text); $('input').focus(); } });
+    toast('bad', '<big>✖ Wrong Attribute!</big>This attribute does not belong to this object.', actions);
+    $('input').select();
+  }
+  /* Permanently add an attribute to an object's accepted list. */
+  function expand(objectName, spec) {
+    var list = Object.prototype.hasOwnProperty.call(saved.extra, objectName) ? saved.extra[objectName] : (saved.extra[objectName] = []);
+    list.push(spec.replace(/\|/g, ' '));
+    save(); buildObjects();
+  }
+
+  function undo() { if (accepted.length) { accepted.pop(); hideToast(); renderLabels(); } }
+  function clearAll() { accepted = []; hideToast(); $('input').value = ''; renderLabels(); }
+
+  function go(i) {
+    var target = (i + objects.length) % objects.length;
+    if (target === index) return;
+    function move() { index = target; clearAll(); renderObject(); $('input').focus(); }
+    if (!accepted.length) return move();
+    $('select').value = String(index);
+    confirmThen('Switch to ' + objects[target].name + '?', 'The ' + accepted.length + ' attribute(s) entered for ' + current().name + ' will be cleared.', 'Switch object', move);
+  }
+
+  function reset() {
+    function run() { stopTimer(); challenge = null; rounds = []; $('timer').hidden = true; index = 0; clearAll(); renderObject(); }
+    if (!accepted.length && !challenge && !rounds.length) return run();
+    confirmThen('Reset the activity?', 'This clears all attributes, any challenge and the round scores, and returns to the first object.', 'Reset', run);
+  }
+
+  /* ---------- reveal, summary, C++ ---------- */
+  function reveal() {
+    var o = current();
+    var keys = accepted.map(function (a) { return a.key; });
+    var names = o.attributes.map(function (a) { return core.squash(a.name); });
+    var hits = names.filter(function (k) { return keys.indexOf(k) !== -1; }).length;
+    var items = o.attributes.map(function (a) {
+      var hit = keys.indexOf(core.squash(a.name)) !== -1;
+      return '<li class="' + (hit ? 'hit' : 'miss') + '">' + (hit ? '✔ ' : '') + esc(a.name) + '</li>';
+    }).join('');
+    openDialog('<h2>Suggested attributes: ' + esc(o.name) + '</h2><p>The class identified <b>' + hits + ' of ' + o.attributes.length +
+      '</b>. Green = identified, dashed = not yet named.</p><ul class="chips' + (o.attributes.length > 24 ? ' many' : '') + '">' + items + '</ul>', [{ text: 'Close', cls: 'primary', run: closeDialog }]);
+  }
+
+  function summary() {
+    var items = accepted.map(function (a, i) { return '<li>' + (i + 1) + '. ' + esc(a.label) + '</li>'; }).join('');
+    openDialog('<h2>Summary: ' + esc(current().name) + '</h2><p>Total attributes identified: <b>' + accepted.length + '</b></p>' +
+      (accepted.length ? '<ul class="chips">' + items + '</ul>' : '<p>No attributes have been entered yet.</p>'),
+      [{ text: 'Show as C++ Class', cls: 'primary', run: showClass }, { text: 'Close', run: closeDialog }]);
+  }
+
+  function showClass() {
+    if (!accepted.length) {
+      openDialog('<h2>No attributes yet</h2><p>Add at least one attribute to generate a C++ class.</p>', [{ text: 'Close', cls: 'primary', run: closeDialog }]);
+      return;
+    }
+    var cls = core.generateClass(current().name, accepted);
+    var types = ['string', 'int', 'float', 'double', 'bool', 'char'];
+    var rows = cls.members.map(function (m, i) {
+      return '    <select data-i="' + i + '" aria-label="Type of ' + m.name + '">' + types.map(function (t) {
+        return '<option' + (t === m.type ? ' selected' : '') + '>' + t + '</option>';
+      }).join('') + '</select> ' + m.name + ';\n';
+    }).join('');
+    var head = cls.needsString ? '<span class="cm">#include &lt;string&gt;</span>\n<span class="kw">using namespace</span> std;\n\n' : '';
+    openDialog('<h2>C++ class for ' + esc(current().name) + '</h2><p>Click a yellow data type to change it and discuss why.</p>' +
+      '<div class="code">' + head + '<span class="kw">class</span> ' + cls.name + '\n{\n' + rows + '};</div>', [
+      { text: '📄 Copy code', run: function (e) { copy(cls.code = core.generateClass(current().name, accepted).code, e.target); } },
+      { text: '⬇ Save .cpp file', run: function () { download(cls.name + '.cpp', core.generateClass(current().name, accepted).code); } },
+      { text: 'Close', cls: 'primary', run: closeDialog }
+    ]);
+    Array.prototype.forEach.call($('dialog').querySelectorAll('.code select'), function (sel) {
+      sel.onchange = function () { accepted[+sel.dataset.i].type = sel.value; showClass(); };
+    });
+  }
+  function copy(text, button) {
+    function done(ok) { button.textContent = ok ? '✔ Copied!' : 'Copy failed – use Save'; }
+    function fallback() {
+      var area = document.createElement('textarea');
+      area.value = text; document.body.appendChild(area); area.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      area.remove(); done(ok);
+    }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    else fallback();
+  }
+  function download(name, text) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  /* ---------- Student Challenge Mode ---------- */
+  function challengeButton() {
+    if (challenge) return challengeControls();
+    var times = [30, 60, 120, 180, 300];
+    openDialog('<h2>⏱ Student Challenge: ' + esc(current().name) + '</h2><p>Name as many valid attributes as possible before time runs out.' +
+      (accepted.length ? ' <b>The board will be cleared.</b>' : '') + '</p>' +
+      '<div class="row">Time limit <select id="time">' + times.map(function (t) {
+        return '<option value="' + t + '"' + (t === 60 ? ' selected' : '') + '>' + (t < 60 ? t + ' seconds' : t / 60 + ' minute' + (t > 60 ? 's' : '')) + '</option>';
+      }).join('') + '</select> or <input type="number" id="custom" min="5" max="3600" placeholder="seconds" style="width:170px"></div>' +
+      '<div class="row">Team name (optional) <input type="text" id="team" maxlength="20"></div>' + scoreTable(),
+      [{ text: 'Cancel', run: closeDialog }, { text: '▶ Start', cls: 'hot', run: startChallenge }]);
+  }
+  function scoreTable() {
+    if (!rounds.length) return '';
+    return '<p><b>Scores this session</b></p><ul class="chips" style="grid-template-columns:repeat(2,360px)">' + rounds.map(function (r) {
+      return '<li>' + esc(r.team) + ' – ' + esc(r.object) + ': ' + r.score + '</li>';
+    }).join('') + '</ul>';
+  }
+  function startChallenge() {
+    var custom = parseInt($('custom').value, 10);
+    var seconds = custom >= 5 ? Math.min(custom, 3600) : +$('time').value;
+    var team = $('team').value.trim() || 'Round ' + (rounds.length + 1);
+    closeDialog();
+    accepted = [];
+    challenge = { team: team, left: seconds * 1000, end: Date.now() + seconds * 1000, paused: false, wrong: 0, duplicates: 0, timer: setInterval(tick, 200) };
+    $('input').value = '';
+    $('timer').hidden = false;
+    renderLabels();
+    tick();
+    toast('ok', 'Go! ' + esc(team) + ', name the attributes of ' + esc(current().name) + '.');
+  }
+  function remaining() { return challenge.paused ? challenge.left : Math.max(0, challenge.end - Date.now()); }
+  function tick() {
+    if (!challenge) return;
+    var ms = remaining(), s = Math.ceil(ms / 1000);
+    $('timer').textContent = Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2);
+    $('timer').className = challenge.paused ? 'paused' : (s <= 10 ? 'low' : '');
+    if (ms <= 0) finishChallenge('Time is up!');
+  }
+  function stopTimer() { if (challenge) clearInterval(challenge.timer); }
+  function challengeControls() {
+    openDialog('<h2>Challenge in progress</h2><p>' + esc(challenge.team) + ' has ' + accepted.length + ' so far.</p>', [
+      { text: challenge.paused ? '▶ Resume' : '⏸ Pause', run: function () {
+        if (!challenge) return closeDialog();
+        if (challenge.paused) challenge.end = Date.now() + challenge.left;
+        else challenge.left = remaining();
+        challenge.paused = !challenge.paused;
+        tick(); closeDialog();
+      } },
+      { text: '⏹ End now', cls: 'danger', run: function () { if (challenge) finishChallenge('Challenge ended'); } },
+      { text: 'Keep going', cls: 'primary', run: closeDialog }
+    ]);
+  }
+  function finishChallenge(reason) {
+    var done = challenge;
+    stopTimer();
+    challenge = null;
+    $('timer').hidden = true;
+    $('input').value = '';
+    rounds.push({ team: done.team, object: current().name, score: accepted.length });
+    renderLabels();
+    beep();
+    openDialog('<h2>' + esc(reason) + '</h2><p class="big">' + accepted.length + '</p><p style="text-align:center">valid attribute(s) by <b>' + esc(done.team) +
+      '</b> &nbsp;•&nbsp; wrong: ' + done.wrong + ' &nbsp;•&nbsp; repeated: ' + done.duplicates + '</p>' + scoreTable(), [
+      { text: 'New round', cls: 'hot', run: challengeButton },
+      { text: 'Reveal Suggested Attributes', cls: 'good', run: reveal },
+      { text: 'Summary', run: summary },
+      { text: 'Close', cls: 'primary', run: closeDialog }
+    ]);
+    // a teacher still typing when time runs out must not dismiss the result
+    $('dialog').tabIndex = -1;
+    $('dialog').focus();
+  }
+  function beep() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+      [0, 0.25, 0.5].forEach(function (t) {
+        var osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.frequency.value = 880; gain.gain.value = 0.15;
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + t); osc.stop(ctx.currentTime + t + 0.15);
+      });
+      setTimeout(function () { ctx.close(); }, 1200);
+    } catch (e) { /* sound is optional */ }
+  }
+
+  /* ---------- Manage: new objects, attributes, capacity, backup ---------- */
+  function manage(message) {
+    var o = current();
+    var drawings = OE.ART_IDS.map(function (id) { return '<option value="' + id + '"' + (id === 'generic' ? ' selected' : '') + '>' + id + '</option>'; }).join('');
+    openDialog('<h2>⚙ Manage objects and attributes</h2>' + (message ? '<p style="color:#087f5b"><b>' + esc(message) + '</b></p>' : '') +
+      '<fieldset><legend>Accept a new attribute for ' + esc(o.name) + '</legend><div class="row"><input type="text" id="mName" maxlength="32" placeholder="Attribute name">' +
+      '<select id="mType"><option value="">type: auto</option><option>string</option><option>int</option><option>float</option><option>double</option><option>bool</option><option>char</option></select>' +
+      '<input type="text" id="mSyn" placeholder="synonyms, comma separated" style="width:420px"><button type="button" id="mAdd">Add attribute</button></div></fieldset>' +
+      '<fieldset><legend>Add a new object</legend><div class="row"><input type="text" id="oName" maxlength="24" placeholder="Object name"> Drawing <select id="oArt">' + drawings +
+      '</select><button type="button" id="oAdd">Add object</button></div><textarea id="oAttrs" placeholder="One accepted attribute per line, e.g.\nName\nCapacity | int | seats"></textarea></fieldset>' +
+      '<div class="row">Display capacity <input type="number" id="cap" min="6" max="' + MAX_LIMIT + '" value="' + saved.capacity + '" style="width:110px"> labels (6–' + MAX_LIMIT + ')' +
+      '<button type="button" id="export">⬇ Back up</button><button type="button" id="import">⬆ Restore</button><button type="button" id="wipe">Remove my additions</button>' +
+      '<input type="file" id="file" accept=".json" hidden></div>', [{ text: 'Done', cls: 'primary', run: closeDialog }]);
+
+    $('mAdd').onclick = function () {
+      var name = $('mName').value.replace(/\|/g, ' ').trim();
+      if (!name) return $('mName').focus();
+      if (core.match(current(), name)) return manage('“' + name + '” is already accepted.');
+      expand(current().name, name + '|' + $('mType').value + '|' + $('mSyn').value.replace(/\|/g, ' '));
+      manage('Added “' + name + '” to ' + current().name + '.');
+    };
+    $('oAdd').onclick = function () {
+      var name = $('oName').value.replace(/\s+/g, ' ').trim();
+      var attrs = $('oAttrs').value.split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s && s.split('|')[0].trim(); });
+      var taken = objects.some(function (x) { return x.name.toLowerCase() === name.toLowerCase(); });
+      // keep what the teacher typed: show the problem without redrawing the form
+      if (!name || !attrs.length || taken) {
+        var problem = !name ? 'Enter an object name.' : taken ? 'That object already exists.' : 'Enter at least one attribute.';
+        $('oName').setCustomValidity(problem); $('oName').reportValidity(); $('oName').setCustomValidity('');
+        return;
+      }
+      saved.objects.push({ name: name, art: $('oArt').value, attributes: attrs });
+      save(); buildObjects(); renderSelect();
+      manage('Added object “' + name + '”. Choose it from Select Object.');
+    };
+    $('cap').onchange = function () {
+      var v = Math.max(6, Math.min(MAX_LIMIT, parseInt($('cap').value, 10) || 16));
+      saved.capacity = v; $('cap').value = v; save(); renderLabels();
+    };
+    $('export').onclick = function () { download('object-explorer-backup.json', JSON.stringify(saved, null, 2)); };
+    $('import').onclick = function () { $('file').click(); };
+    $('file').onchange = function () {
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var data = JSON.parse(reader.result);
+          if (!data || !Array.isArray(data.objects)) throw new Error('not a backup');
+          saved = clean(data); save(); afterDataChange(); manage('Backup restored.');
+        } catch (e) { manage('That file is not an Object Explorer backup.'); }
+      };
+      if ($('file').files[0]) reader.readAsText($('file').files[0]);
+    };
+    $('wipe').onclick = function () {
+      openDialog('<h2>Remove your additions?</h2><p>All objects and attributes you added will be deleted from this browser.</p>', [
+        { text: 'Cancel', run: function () { manage(); } },
+        { text: 'Remove', cls: 'danger', run: function () { saved = emptyStore(); save(); afterDataChange(); manage('Your additions were removed.'); } }
+      ]);
+    };
+  }
+  function afterDataChange() {
+    var name = current().name;
+    buildObjects();
+    var i = objects.map(function (o) { return o.name; }).indexOf(name);
+    if (i === -1) { index = 0; accepted = []; } else index = i;
+    renderSelect(); renderObject();
+  }
+
+  /* ---------- full screen, scaling, events ---------- */
+  function fit() {
+    var scale = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    $('board').style.transform = 'translate(-50%, -50%) scale(' + scale + ')';
+  }
+  function fullScreen() {
+    var el = document.documentElement;
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (el.requestFullscreen) el.requestFullscreen().catch(function () { toast('dup', 'Full screen was blocked. Press F11 instead.'); });
+    else toast('dup', 'Press F11 for full screen.');
+  }
+
+  $('form').onsubmit = function (e) { e.preventDefault(); add($('input').value); $('input').focus(); };
+  $('select').onchange = function () { go(+$('select').value); };
+  $('prev').onclick = function () { go(index - 1); };
+  $('next').onclick = function () { go(index + 1); };
+  $('undo').onclick = function () { undo(); $('input').focus(); };
+  $('clear').onclick = function () { confirmThen('Clear all attributes?', 'All ' + accepted.length + ' labels will be removed.', 'Clear all', clearAll); };
+  $('reset').onclick = reset;
+  $('reveal').onclick = reveal;
+  $('summary').onclick = summary;
+  $('cpp').onclick = showClass;
+  $('challenge').onclick = challengeButton;
+  $('manage').onclick = function () { manage(); };
+  $('full').onclick = fullScreen;
+  document.addEventListener('fullscreenchange', function () {
+    $('full').textContent = document.fullscreenElement ? '⛶ Exit Full Screen' : '⛶ Full Screen';
+    fit();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { if (!$('overlay').hidden) closeDialog(); else hideToast(); }
+  });
+  window.addEventListener('resize', fit);
+
+  buildObjects();
+  renderSelect();
+  renderObject();
+  fit();
+  $('input').focus();
+})();
+</script>
+</body>
+</html>
